@@ -8,13 +8,15 @@ function ensureHostStyle() {
     el.id = STYLE_ID;
     (hostDoc.head || hostDoc.documentElement).appendChild(el);
   }
-  el.textContent = DIALOGUE_CSS + OPENING_HOST_CSS + PANEL_CSS;
+  el.textContent = DIALOGUE_CSS + OPENING_HOST_CSS + PANEL_CSS + STATUS_CSS + MAP_CSS;
 }
 
 function applyAll() {
   applyDialogue();
   applyOpeningSetting();
-  syncOpeningUi();
+  applyStatusSetting();
+  applyMapSetting();
+  syncMenu();
   syncPanel();
 }
 
@@ -34,7 +36,17 @@ function exposeApi() {
     toggleOpening(v) {
       setSetting('opening', v === undefined ? !settings.opening : v);
     },
-    toggleOpeningFullscreen,
+    toggleStatusPanel(v) {
+      setSetting('statusPanel', v === undefined ? !settings.statusPanel : v);
+    },
+    toggleMapModal(v) {
+      setSetting('mapModal', v === undefined ? !settings.mapModal : v);
+    },
+    openStatusPanel,
+    closeStatusPanel,
+    toggleStatusPanel,
+    openMapModal,
+    closeMapModal,
     rescan: scanOpening,
   };
   hostWin.__ST_ELDRAN_PATCH__ = api;
@@ -62,22 +74,34 @@ function dispose() {
   try {
     if (menuObserver) menuObserver.disconnect();
   } catch (e) {}
+  unhookTavernEvents();
   try {
-    if (typeof eventRemoveListener === 'function') {
-      tavernHandlers.forEach(([ev, fn]) => eventRemoveListener(ev, fn));
-    }
+    if (slashBridgeHandler) hostWin.removeEventListener('message', slashBridgeHandler);
+  } catch (e) {}
+  slashBridgeInstalled = false;
+  slashBridgeHandler = null;
+  try {
+    if (statusState.keyHandler) hostDoc.removeEventListener('keydown', statusState.keyHandler, true);
+  } catch (e) {}
+  try {
+    if (mapState.keyHandler) hostDoc.removeEventListener('keydown', mapState.keyHandler, true);
   } catch (e) {}
   try {
     hostDoc.removeEventListener('keydown', onPanelKey, true);
   } catch (e) {}
   try {
+    unregisterStatusCommand();
+  } catch (e) {}
+  try {
     hostDoc.documentElement.classList.remove('eldran-patch-dialogue-on', 'eldran-patch-opening-on', 'eldran-patch-opening-expanded');
     hostDoc.querySelectorAll('.eldran-patch-opening-fs').forEach((el) => el.classList.remove('eldran-patch-opening-fs'));
     hostDoc.querySelectorAll('.eldran-patch-opening-doc').forEach((el) => el.classList.remove('eldran-patch-opening-doc'));
-    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-opening-bar', 'st-eldran-patch-opening-pill', MENU_ITEM_ID].forEach((id) => {
-      const n = hostDoc.getElementById(id);
-      if (n) n.remove();
-    });
+    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-opening-exit', 'st-eldran-patch-status-panel', 'st-eldran-patch-status-scrim', 'st-eldran-patch-status-tab', 'st-eldran-patch-map-modal']
+      .concat(MENU_IDS)
+      .forEach((id) => {
+        const n = hostDoc.getElementById(id);
+        if (n) n.remove();
+      });
   } catch (e) {}
   try {
     if (hostWin.__ST_ELDRAN_PATCH_DISPOSE__ === dispose) delete hostWin.__ST_ELDRAN_PATCH_DISPOSE__;
@@ -99,6 +123,7 @@ function dispose() {
   loadSettings();
   ensureHostStyle();
   initOpening();
+  initStatus();
   mountMenuEntry();
   ensurePanel();
   applyAll();
@@ -108,5 +133,8 @@ function dispose() {
   } catch (e) {}
   later(() => scheduleOpeningScan(120), 260);
   later(() => scanOpening(), 1200);
+  later(() => {
+    if (statusState.open) ensureStatusFrame(false);
+  }, 900);
   console.info('[ST-Eldran-Patch] v' + VERSION + ' 已启动');
 })();
