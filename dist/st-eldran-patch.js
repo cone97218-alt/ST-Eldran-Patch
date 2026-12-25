@@ -1,7 +1,7 @@
-/*! ST-Eldran-Patch v0.5.0 | 艾尔德兰角色卡补丁 | built 2026-12-25T15:22:04.564Z */
+/*! ST-Eldran-Patch v0.5.1 | 艾尔德兰角色卡补丁 | built 2026-12-25T15:26:11.852Z */
 (function () {
 'use strict';
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 
 /* ================= 00-base.js ================= */
 /* ================= 基础环境 ================= */
@@ -828,7 +828,7 @@ const STATUS_CSS = `
 #st-eldran-patch-status-tab .st-sp-tab-label { display: block; writing-mode: vertical-rl; text-orientation: upright; font-size: 12px; line-height: 1; letter-spacing: 2px; text-align: center; }
 #st-eldran-patch-status-scrim { position: fixed; inset: 0; z-index: 2147483250; background: rgba(8,6,4,.55); display: none; }
 #st-eldran-patch-status-scrim.show { display: block; }
-#st-eldran-patch-status-panel { position: fixed; z-index: 2147483260; display: none; flex-direction: column; background: rgba(20,17,12,.95); overflow: hidden; font-family: "Noto Serif SC","Songti SC",serif; }
+#st-eldran-patch-status-panel { position: fixed; z-index: 2147483260; display: none; flex-direction: column; background: transparent; overflow: hidden; font-family: "Noto Serif SC","Songti SC",serif; }
 #st-eldran-patch-status-panel.st-sp-off { display: none !important; }
 #st-eldran-patch-status-panel.st-sp-dock { display: flex; left: 0; top: 0; bottom: 0; width: min(430px, 92vw); transform: translateX(-104%); transition: transform .22s ease; }
 #st-eldran-patch-status-panel.st-sp-dock.show { transform: translateX(0); }
@@ -862,6 +862,8 @@ const statusState = {
   tabPos: null,
   dragSuppressClick: false,
   lastDockSide: 'left',
+  autoOpened: false,
+  lastMode: '',
 };
 
 function loadTabPos() {
@@ -1338,24 +1340,38 @@ function initStatus() {
   hookTavernEvent('MESSAGE_DELETED', refresh);
   hookTavernEvent('mag_variable_update_ended', refresh);
   hookTavernEvent('CHAT_CHANGED', () => {
-    closeStatusPanel();
-    scheduleStatusRefresh(600);
+    if (settings.statusPanel && settings.statusMode === 'sidebar') {
+      statusState.open = true;
+      syncStatusUi();
+      scheduleStatusRefresh(600);
+    } else {
+      closeStatusPanel();
+      scheduleStatusRefresh(600);
+    }
   });
 }
 
 function applyStatusSetting() {
+  if (statusState.lastMode !== settings.statusMode) {
+    statusState.lastMode = settings.statusMode;
+    statusState.autoOpened = false;
+  }
   if (settings.statusPanel) {
     ensureStatusDom();
     installSlashBridge();
     setStatusTakeover(true);
     registerStatusCommand();
+    if (settings.statusMode === 'sidebar' && !statusState.autoOpened) {
+      statusState.autoOpened = true;
+      statusState.open = true;
+    }
   } else {
     closeStatusPanel();
     setStatusTakeover(false);
     unregisterStatusCommand();
   }
   syncStatusUi();
-  if (settings.statusPanel && statusState.open) ensureStatusFrame(true);
+  if (settings.statusPanel && statusState.open) ensureStatusFrame(false);
 }
 
 /* ================= 05-map.js ================= */
