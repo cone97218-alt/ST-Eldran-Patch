@@ -74,21 +74,22 @@
       var cachedHash = getItem(KEY_HASH) || '';
       var bust = '?t=' + Date.now();
       var lastErr = null;
+      // 并行询问所有镜像的 version.json，取 builtAt 最新的那个（避免某个 CDN 缓存滞后）
+      var probes = MIRRORS.map(function (m) {
+        return fetchText(m + VERSION_PATH + bust, 8000).then(function (raw) {
+          var v = JSON.parse(raw);
+          if (!v || !v.buildHash) throw new Error('bad version');
+          return { ver: v, base: m };
+        }).catch(function (e) { lastErr = e; return null; });
+      });
+      var found = (await Promise.all(probes)).filter(function (x) { return !!x; });
       var ver = null;
       var base = '';
-      for (var i = 0; i < MIRRORS.length; i++) {
-        try {
-          var raw = await fetchText(MIRRORS[i] + VERSION_PATH + bust, 8000);
-          var v = JSON.parse(raw);
-          if (v && v.buildHash) {
-            ver = v;
-            base = MIRRORS[i];
-            break;
-          }
-        } catch (e) {
-          lastErr = e;
-        }
-      }
+      found.forEach(function (x) {
+        var ta = Date.parse(x.ver.builtAt || 0) || 0;
+        var tb = ver ? (Date.parse(ver.builtAt || 0) || 0) : -1;
+        if (!ver || ta > tb) { ver = x.ver; base = x.base; }
+      });
       if (!ver) throw (lastErr || new Error('版本信息读取失败'));
       var remoteHash = String(ver.buildHash || '');
       if (!force && remoteHash && remoteHash === cachedHash) {
