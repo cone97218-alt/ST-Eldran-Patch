@@ -8,18 +8,20 @@ const LS_STATUS_TAB = 'st-eldran-patch:status-tab:v1';
 const GIFT_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='8' width='18' height='4' rx='1'/><path d='M5 12v8h14v-8'/><path d='M12 8v12'/><path d='M12 8c-1.9 0-3.6-1-3.6-2.5 0-1 .9-1.5 1.9-1.2C11.5 4.6 12 6.3 12 8z'/><path d='M12 8c1.9 0 3.6-1 3.6-2.5 0-1-.9-1.5-1.9-1.2C12.5 4.6 12 6.3 12 8z'/></svg>";
 const GIFT_SPAN = '<span class="st-ep-gift" aria-hidden="true"></span>';
 const GIFT_URL = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(GIFT_SVG) + '")';
-const RERUN_BTN_HTML = '<button type="button" id="st-ep-mvu-rerun" title="变量自查与重跑（用副 API 重新核对本楼变量）" aria-label="变量自查与重跑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg></button>';
+const RERUN_BTN_HTML = '<button type="button" id="st-ep-mvu-rerun" title="变量自查与重跑（用副 API 重新核对本楼变量）" aria-label="变量自查与重跑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg></button>';
 
 const STATUS_INNER_CSS =
   'html, body { margin: 0 !important; padding: 0 !important; background: transparent !important; }\n' +
   'html { overflow-x: hidden !important; }\n' +
   '#eldran-status { margin: 6px auto !important; }\n' +
-  '.st-ep-gift { display: inline-block; width: 1.02em; height: 1.02em; margin-right: .26em; vertical-align: -.15em; background: currentColor; -webkit-mask: ' + GIFT_URL + ' center/contain no-repeat; mask: ' + GIFT_URL + ' center/contain no-repeat; }\n';
-  '#eldran-status #st-ep-mvu-rerun { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-width: 22px; padding: 0; margin: 0 3px 0 0; box-sizing: border-box; border: 1px solid #b39a6b; border-radius: 50%; background: linear-gradient(180deg,#fbf5e4,#e8dcc0); color: #3d5a48; cursor: pointer; vertical-align: middle; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }\n' +
-  '#eldran-status #st-ep-mvu-rerun:hover { background: #f6ecd2; box-shadow: 0 0 0 2px rgba(164,118,48,.28); }\n' +
-  '#eldran-status #st-ep-mvu-rerun:active { transform: scale(.93); }\n' +
-  '#eldran-status #st-ep-mvu-rerun svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n' +
-  '#eldran-status #st-ep-mvu-rerun.busy { pointer-events: none; opacity: .82; }\n' +
+  '.st-ep-gift { display: inline-block; width: 1.02em; height: 1.02em; margin-right: .26em; vertical-align: -.15em; background: currentColor; -webkit-mask: ' + GIFT_URL + ' center/contain no-repeat; mask: ' + GIFT_URL + ' center/contain no-repeat; }\n' +
+  '#eldran-status .st-ep-title-row { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }\n' +
+  '#eldran-status .st-ep-title-row #es-sum-title { width: auto !important; min-width: 0; flex: 0 1 auto; }\n' +
+  '#eldran-status #st-ep-mvu-rerun { appearance: none; -webkit-appearance: none; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-width: 24px; padding: 0; margin: 0; box-sizing: border-box; border: 1px solid #b9a16d; border-radius: 50%; background: rgba(255,250,240,.85); color: #3d5a48; line-height: 0; cursor: pointer; vertical-align: middle; box-shadow: 0 1px 2px rgba(80,60,30,.15); transition: background .15s ease, box-shadow .15s ease, transform .15s ease; }\n' +
+  '#eldran-status #st-ep-mvu-rerun:hover { background: #f3e8cf; box-shadow: 0 0 0 2px rgba(164,118,48,.22); }\n' +
+  '#eldran-status #st-ep-mvu-rerun:active { transform: scale(.92); }\n' +
+  '#eldran-status #st-ep-mvu-rerun svg { width: 14px; height: 14px; display: block; pointer-events: none; }\n' +
+  '#eldran-status #st-ep-mvu-rerun.busy { pointer-events: none; opacity: .85; }\n' +
   '#eldran-status #st-ep-mvu-rerun.busy svg { animation: st-ep-spin 1s linear infinite; }\n' +
   '@keyframes st-ep-spin { to { transform: rotate(360deg); } }\n';
 
@@ -69,6 +71,8 @@ const STATUS_CSS = `
 #st-eldran-patch-confirm .st-epc-btn.primary { background: #3d5a48; border-color: #2e4536; color: #f4ebd6; }
 #st-eldran-patch-confirm .st-epc-btn.primary:hover { background: #476b56; }
 #st-eldran-patch-confirm .st-epc-btn:focus-visible { outline: 2px solid #a47630; outline-offset: 1px; }
+/* 酒馆通知 / toast 始终显示在补丁面板与弹窗之上 */
+#toast-container, .toast-container { z-index: 2147483900 !important; }
 `;
 
 const statusState = {
@@ -496,7 +500,7 @@ function hookStatusFrame() {
         const isShop = kind === 'shop';
         confirmEldran(
           isShop ? '前往商店' : '安排实战',
-          isShop ? '要前往商店看看吗？确认后将发送消息并打开商店界面。' : '要按孩子目前的实力安排一场实战吗？确认后将发送消息。',
+          isShop ? '要前往商店看看吗？确认后会发送「查看商店」，由 AI 回复生成商店界面。' : '要按孩子目前的实力安排一场实战吗？确认后将发送消息。',
           isShop ? '去商店' : '开始实战'
         ).then((ok) => {
           statusState.confirmBusy = false;
@@ -554,7 +558,7 @@ function buildStatusDoc(raw) {
     if (statusState.detailsOpen) a += ' open';
     return '<details' + a + '>';
   });
-  html = html.replace(/(<span\s+id=["']es-sum-title["'][^>]*>)/i, RERUN_BTN_HTML + '$1');
+  html = html.replace(/(<span\s+id=["']es-sum-title["'][^>]*>[\s\S]*?<\/span>)/i, '<span class="st-ep-title-row">$1' + RERUN_BTN_HTML + '</span>');
   const styleTag = '<style>' + STATUS_INNER_CSS + '</style>';
   if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + styleTag);
   else html = styleTag + html;
