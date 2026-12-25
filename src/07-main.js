@@ -48,19 +48,6 @@ function exposeApi() {
     openMapModal,
     closeMapModal,
     listStApiProfiles,
-    parseMvuNow(messageId) {
-      const id = typeof messageId === 'number' ? messageId : lastAiMessageId();
-      const msgs = (() => {
-        try {
-          return getChatMessages(id) || [];
-        } catch (e) {
-          return [];
-        }
-      })();
-      const raw = String((msgs[0] && msgs[0].message) || '');
-      if (!raw) return;
-      enqueueMvuTask(id, stripMarkedBlocks(raw).text);
-    },
   };
   hostWin.__ST_ELDRAN_PATCH__ = api;
   return api;
@@ -134,7 +121,6 @@ function dispose() {
   loadSettings();
   ensureHostStyle();
   initStatus();
-  initMvu();
   mountMenuEntry();
   ensurePanel();
   applyAll();

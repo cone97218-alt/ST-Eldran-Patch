@@ -8,11 +8,12 @@ const DEFAULT_SETTINGS = {
   mvuTakeover: false,
   mvuChannel: '',
   mvuModel: '',
-  mvuStripTags: 'UpdateVariable',
-  mvuExtraPrompt: '',
+  mvuNonBlocking: true,
+  mvuTrigger: '',
+  mvuMinChars: '0',
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'mvuTakeover'];
-const TEXT_KEYS = ['mvuChannel', 'mvuModel', 'mvuStripTags', 'mvuExtraPrompt'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'mvuTakeover', 'mvuNonBlocking'];
+const TEXT_KEYS = ['mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
 function loadSettings() {

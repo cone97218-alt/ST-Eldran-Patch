@@ -24,11 +24,13 @@ const PANEL_CSS = `
 #st-eldran-patch-panel .st-ep-block { padding: 10px 0; border-bottom: 1px dashed #cfba8f; }
 #st-eldran-patch-panel .st-ep-block:last-child { border-bottom: 0; }
 #st-eldran-patch-panel .st-ep-label { display: block; font-size: 12.5px; font-weight: 700; color: #33463a; margin-bottom: 5px; }
+#st-eldran-patch-panel .st-ep-mini { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #cfba8f; }
+#st-eldran-patch-panel .st-ep-mini .st-ep-name { flex: 1 1 auto; font-size: 12.5px; }
 #st-eldran-patch-panel select, #st-eldran-patch-panel textarea, #st-eldran-patch-panel input[type=text] { width: 100%; box-sizing: border-box; border: 1px solid #b39a6b; border-radius: 4px; background: #faf4e6; color: #3c3224; font: inherit; font-size: 12.5px; padding: 6px 8px; }
-#st-eldran-patch-panel textarea { min-height: 52px; resize: vertical; line-height: 1.5; }
 #st-eldran-patch-panel .st-ep-mvu { display: none; }
 #st-eldran-patch-panel .st-ep-mvu.show { display: block; }
-#st-eldran-patch-panel .st-ep-hint { font-size: 11px; line-height: 1.6; color: #746348; margin-top: 4px; }
+#st-eldran-patch-panel .st-ep-hint { font-size: 11px; line-height: 1.65; color: #746348; margin-top: 4px; }
+#st-eldran-patch-panel .st-ep-hint b { color: #33463a; }
 #st-eldran-patch-panel .st-ep-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px 13px; }
 #st-eldran-patch-panel .st-ep-btn { border: 1px solid #b39a6b; background: #faf4e6; color: #3c3224; border-radius: 4px; padding: 6px 14px; font: inherit; font-size: 12.5px; cursor: pointer; }
 #st-eldran-patch-panel .st-ep-btn.primary { background: #3d5a48; border-color: #2e4536; color: #f4ebd6; }
@@ -87,7 +89,7 @@ function ensurePanel() {
           '<button type="button" class="st-ep-sw" data-key="mapModal" role="switch" aria-label="地图弹窗"></button>' +
         '</div>' +
         '<div class="st-ep-row">' +
-          '<div class="st-ep-info"><div class="st-ep-name">MVU 变量解析（副 API 异步接管）</div><div class="st-ep-desc">主 AI 回复里的标记块会被剔除、不发给主 AI；变量更新只由副 API 在后台异步解析并写入 MVU。</div></div>' +
+          '<div class="st-ep-info"><div class="st-ep-name">MVU 变量解析（副 API 接管）</div><div class="st-ep-desc">接管 MVU 原生的「额外模型解析」：带 [mvu_update] 的世界书条目不发给主 AI，改由副 API 根据正文单独生成变量更新。</div></div>' +
           '<button type="button" class="st-ep-sw" data-key="mvuTakeover" role="switch" aria-label="MVU 变量解析"></button>' +
         '</div>' +
         '<div class="st-ep-mvu" id="st-ep-mvu-box">' +
@@ -99,14 +101,21 @@ function ensurePanel() {
             '<label class="st-ep-label" for="st-ep-mvu-model">模型</label>' +
             '<select id="st-ep-mvu-model"></select>' +
           '</div>' +
-          '<div class="st-ep-block">' +
-            '<label class="st-ep-label" for="st-ep-mvu-tags">不进入主对话的标记（每行一个标签名）</label>' +
-            '<textarea id="st-ep-mvu-tags" placeholder="UpdateVariable"></textarea>' +
-            '<div class="st-ep-hint">这些 &lt;标签&gt;…&lt;/标签&gt; 块（或 &lt;标签/&gt;）会从主 AI 回复中剔除：不留在楼层、不发给主 AI，也不会被 MVU 当轮解析。</div>' +
+          '<div class="st-ep-mini">' +
+            '<div class="st-ep-name">异步非阻塞解析（推荐开）</div>' +
+            '<button type="button" class="st-ep-sw" data-key="mvuNonBlocking" role="switch" aria-label="异步非阻塞解析"></button>' +
           '</div>' +
           '<div class="st-ep-block">' +
-            '<label class="st-ep-label" for="st-ep-mvu-extra">附加要求（可选，追加给副 API）</label>' +
-            '<textarea id="st-ep-mvu-extra" placeholder="例如：只更新与本次剧情直接相关的字段"></textarea>' +
+            '<label class="st-ep-label" for="st-ep-mvu-trigger">触发标签（可选，正则）</label>' +
+            '<input type="text" id="st-ep-mvu-trigger" placeholder="留空＝每条 AI 回复都解析">' +
+          '</div>' +
+          '<div class="st-ep-block">' +
+            '<label class="st-ep-label" for="st-ep-mvu-minchars">最小请求字数（可选）</label>' +
+            '<input type="text" id="st-ep-mvu-minchars" placeholder="0">' +
+          '</div>' +
+          '<div class="st-ep-hint">' +
+            '开启后由 MVU 原生逻辑接管：带 <b>[mvu_update]</b> 的词条只发给副 API（不发给主 AI），带 <b>[mvu_plot]</b> 的词条只发给主 AI，其余两边都发；主 AI 不再需要输出变量更新块，变量更新由副 API 根据正文在后台异步生成并写回。' +
+            '<br>渠道与密钥直接取自 ST-API；切换渠道后会自动写入 MVU 设置（如未生效刷新一次页面即可）。' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -159,21 +168,23 @@ function ensurePanel() {
     modelSel.addEventListener('change', () => {
       settings.mvuModel = modelSel.value || '';
       saveSettings();
+      applyAll();
     });
   }
-  const tagsTa = el.querySelector('#st-ep-mvu-tags');
-  if (tagsTa) {
-    tagsTa.addEventListener('change', () => {
-      settings.mvuStripTags = tagsTa.value || '';
+  const trigInp = el.querySelector('#st-ep-mvu-trigger');
+  if (trigInp) {
+    trigInp.addEventListener('change', () => {
+      settings.mvuTrigger = trigInp.value || '';
       saveSettings();
-      applyMvuSetting();
+      applyAll();
     });
   }
-  const extraTa = el.querySelector('#st-ep-mvu-extra');
-  if (extraTa) {
-    extraTa.addEventListener('change', () => {
-      settings.mvuExtraPrompt = extraTa.value || '';
+  const minInp = el.querySelector('#st-ep-mvu-minchars');
+  if (minInp) {
+    minInp.addEventListener('change', () => {
+      settings.mvuMinChars = minInp.value || '0';
       saveSettings();
+      applyAll();
     });
   }
   (hostDoc.body || hostDoc.documentElement).appendChild(el);
@@ -226,10 +237,10 @@ function syncPanel() {
   });
   const box = panelEl.querySelector('#st-ep-mvu-box');
   if (box) box.classList.toggle('show', !!settings.mvuTakeover);
-  const tagsTa = panelEl.querySelector('#st-ep-mvu-tags');
-  if (tagsTa && hostDoc.activeElement !== tagsTa) tagsTa.value = settings.mvuStripTags || '';
-  const extraTa = panelEl.querySelector('#st-ep-mvu-extra');
-  if (extraTa && hostDoc.activeElement !== extraTa) extraTa.value = settings.mvuExtraPrompt || '';
+  const trigInp = panelEl.querySelector('#st-ep-mvu-trigger');
+  if (trigInp && hostDoc.activeElement !== trigInp) trigInp.value = settings.mvuTrigger || '';
+  const minInp = panelEl.querySelector('#st-ep-mvu-minchars');
+  if (minInp && hostDoc.activeElement !== minInp) minInp.value = settings.mvuMinChars || '0';
 }
 
 function openPanel() {

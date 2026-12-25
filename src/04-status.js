@@ -9,6 +9,7 @@ const STATUS_CSS = `
 /* ===== 补丁：状态栏独立面板 ===== */
 #st-eldran-patch-status-tab { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 2147483200; display: none; flex-direction: column; align-items: center; gap: 6px; width: 30px; padding: 10px 0 12px; border: 1px solid #9b8458; border-left: 0; border-radius: 0 10px 10px 0; background: linear-gradient(180deg,#3b5142,#2a3c31); color: #f2e6cb; font: 12px/1.1 "Noto Serif SC","Songti SC",serif; letter-spacing: 2px; writing-mode: vertical-rl; text-orientation: upright; cursor: grab; box-shadow: 2px 4px 14px rgba(0,0,0,.45); user-select: none; touch-action: none; }
 #st-eldran-patch-status-tab.show { display: flex; }
+#st-eldran-patch-status-tab.right { border-left: 1px solid #9b8458; border-right: 0; border-radius: 10px 0 0 10px; box-shadow: -2px 4px 14px rgba(0,0,0,.45); }
 #st-eldran-patch-status-tab.dragging { cursor: grabbing; opacity: .92; }
 #st-eldran-patch-status-tab .st-sp-tab-ico { writing-mode: horizontal-tb; color: #d8b56c; font-size: 13px; letter-spacing: 0; }
 #st-eldran-patch-status-scrim { position: fixed; inset: 0; z-index: 2147483250; background: rgba(8,6,4,.55); display: none; }
@@ -49,6 +50,7 @@ const statusState = {
   tabPos: null,
   dragMoved: false,
   dragSuppressClick: false,
+  lastDockSide: 'left',
 };
 
 function loadTabPos() {
@@ -67,9 +69,16 @@ function saveTabPos() {
   } catch (e) {}
 }
 
+function updateTabSide() {
+  const tab = statusState.tab;
+  if (!tab) return;
+  tab.classList.toggle('right', tabDockSide() === 'right');
+}
+
 function applyTabPosition() {
   const tab = statusState.tab;
   if (!tab) return;
+  updateTabSide();
   const pos = statusState.tabPos;
   if (!pos) {
     tab.style.left = '0px';
@@ -139,6 +148,7 @@ function installTabDrag(tab) {
     const ny = Math.max(4, Math.min(vh - h - 4, origY + dy));
     statusState.tabPos = { x: Math.round(nx), y: Math.round(ny) };
     applyTabPosition();
+    updateTabSide();
     try {
       e.preventDefault();
     } catch (err) {}
@@ -147,11 +157,19 @@ function installTabDrag(tab) {
     if (!dragging) return;
     dragging = false;
     tab.classList.remove('dragging');
+    if (!moved) {
+      statusState.dragSuppressClick = true;
+      later(() => {
+        statusState.dragSuppressClick = false;
+      }, 400);
+      openStatusPanel();
+      return;
+    }
     if (moved) {
       statusState.dragSuppressClick = true;
       later(() => {
         statusState.dragSuppressClick = false;
-      }, 60);
+      }, 400);
       const pos = statusState.tabPos;
       if (pos) {
         const w = tab.offsetWidth || 30;
@@ -187,6 +205,12 @@ function ensureStatusDom() {
     tab.title = '展开成长日志（可拖动到其他位置）';
     tab.innerHTML = '<span class="st-sp-tab-ico">✦</span><span>成长日志</span>';
     tab.addEventListener('click', (e) => {
+      // 指针点击统一在 pointerup 里处理（避免手机端 click 延迟导致误触）；这里只保留键盘触发的 click
+      if (e.detail && e.detail !== 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (statusState.dragSuppressClick) {
         e.preventDefault();
         e.stopPropagation();
@@ -261,9 +285,20 @@ function syncStatusUi() {
     panel.classList.toggle('st-sp-dock', dock);
     panel.classList.toggle('st-sp-float', !dock);
     panel.classList.toggle('st-sp-full', full);
-    panel.classList.toggle('st-sp-right', dock && side === 'right');
+    const sideChanged = dock && statusState.lastDockSide !== side;
+    if (sideChanged && !open) {
+      const prevT = panel.style.transition;
+      panel.style.transition = 'none';
+      panel.classList.toggle('st-sp-right', side === 'right');
+      void panel.offsetWidth;
+      panel.style.transition = prevT;
+    } else {
+      panel.classList.toggle('st-sp-right', dock && side === 'right');
+    }
+    if (dock) statusState.lastDockSide = side;
     panel.classList.toggle('show', open);
   }
+  updateTabSide();
   if (statusState.scrim) {
     statusState.scrim.classList.toggle('show', open && !dock && !full);
   }
