@@ -8,12 +8,20 @@ const LS_STATUS_TAB = 'st-eldran-patch:status-tab:v1';
 const GIFT_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='8' width='18' height='4' rx='1'/><path d='M5 12v8h14v-8'/><path d='M12 8v12'/><path d='M12 8c-1.9 0-3.6-1-3.6-2.5 0-1 .9-1.5 1.9-1.2C11.5 4.6 12 6.3 12 8z'/><path d='M12 8c1.9 0 3.6-1 3.6-2.5 0-1-.9-1.5-1.9-1.2C12.5 4.6 12 6.3 12 8z'/></svg>";
 const GIFT_SPAN = '<span class="st-ep-gift" aria-hidden="true"></span>';
 const GIFT_URL = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(GIFT_SVG) + '")';
+const RERUN_BTN_HTML = '<button type="button" id="st-ep-mvu-rerun" title="变量自查与重跑（用副 API 重新核对本楼变量）" aria-label="变量自查与重跑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg></button>';
 
 const STATUS_INNER_CSS =
   'html, body { margin: 0 !important; padding: 0 !important; background: transparent !important; }\n' +
   'html { overflow-x: hidden !important; }\n' +
   '#eldran-status { margin: 6px auto !important; }\n' +
   '.st-ep-gift { display: inline-block; width: 1.02em; height: 1.02em; margin-right: .26em; vertical-align: -.15em; background: currentColor; -webkit-mask: ' + GIFT_URL + ' center/contain no-repeat; mask: ' + GIFT_URL + ' center/contain no-repeat; }\n';
+  '#eldran-status #st-ep-mvu-rerun { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-width: 22px; padding: 0; margin: 0 3px 0 0; box-sizing: border-box; border: 1px solid #b39a6b; border-radius: 50%; background: linear-gradient(180deg,#fbf5e4,#e8dcc0); color: #3d5a48; cursor: pointer; vertical-align: middle; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }\n' +
+  '#eldran-status #st-ep-mvu-rerun:hover { background: #f6ecd2; box-shadow: 0 0 0 2px rgba(164,118,48,.28); }\n' +
+  '#eldran-status #st-ep-mvu-rerun:active { transform: scale(.93); }\n' +
+  '#eldran-status #st-ep-mvu-rerun svg { width: 13px; height: 13px; display: block; pointer-events: none; }\n' +
+  '#eldran-status #st-ep-mvu-rerun.busy { pointer-events: none; opacity: .82; }\n' +
+  '#eldran-status #st-ep-mvu-rerun.busy svg { animation: st-ep-spin 1s linear infinite; }\n' +
+  '@keyframes st-ep-spin { to { transform: rotate(360deg); } }\n';
 
 const STATUS_CSS = `
 /* ===== 补丁：状态栏独立面板（原状态栏直出，无自造外框） ===== */
@@ -40,6 +48,27 @@ const STATUS_CSS = `
 #st-eldran-patch-status-panel .st-sp-empty { padding: 18px 16px; font-size: 13px; line-height: 1.7; color: #d9cdb4; }
 #st-eldran-patch-status-panel .st-sp-close { position: absolute; top: 8px; right: 8px; z-index: 6; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgba(214,190,140,.55); background: rgba(20,16,11,.72); color: #f4ebd6; font: 14px/1 system-ui,sans-serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 #st-eldran-patch-status-panel .st-sp-close:hover { background: rgba(40,32,22,.92); }
+/* ===== 补丁：统一风格确认 / 结果弹窗 ===== */
+#st-eldran-patch-confirm { position: fixed; inset: 0; z-index: 2147483700; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(10,8,6,.58); backdrop-filter: blur(3px); font-family: "Noto Serif SC","Songti SC","PingFang SC","Microsoft YaHei",serif; }
+#st-eldran-patch-confirm.show { display: flex; }
+#st-eldran-patch-confirm .st-epc-card { width: min(100%, 380px); max-height: 82vh; display: flex; flex-direction: column; background: #f4ecd9; color: #3c3224; border: 1px solid #a78a57; border-radius: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,255,255,.35); overflow: hidden; animation: st-epc-in .16s ease; }
+@keyframes st-epc-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+#st-eldran-patch-confirm .st-epc-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: linear-gradient(90deg,#30473a,#47634f 52%,#334a3c); color: #f4ebd6; border-bottom: 1px solid #9b8458; font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+#st-eldran-patch-confirm .st-epc-ico { color: #d8b56c; font-size: 14px; line-height: 1; }
+#st-eldran-patch-confirm .st-epc-body { padding: 15px 16px 10px; font-size: 13.5px; line-height: 1.75; overflow: auto; }
+#st-eldran-patch-confirm .st-epc-msg { color: #3c3224; }
+#st-eldran-patch-confirm .st-epc-msg b { color: #2e4536; }
+#st-eldran-patch-confirm .st-epc-list { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; line-height: 1.7; color: #4a3d2b; }
+#st-eldran-patch-confirm .st-epc-list li { margin-bottom: 3px; word-break: break-all; }
+#st-eldran-patch-confirm .st-epc-list code { font-family: ui-monospace,Consolas,monospace; font-size: 11.5px; background: rgba(164,118,48,.14); padding: 0 3px; border-radius: 3px; color: #5a4020; }
+#st-eldran-patch-confirm .st-epc-issues { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; line-height: 1.7; color: #8a3328; word-break: break-all; }
+#st-eldran-patch-confirm .st-epc-raw { margin: 8px 0 0; padding: 6px 8px; background: rgba(60,50,36,.08); border-radius: 4px; font-family: ui-monospace,Consolas,monospace; font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 120px; overflow: auto; color: #5a4b35; }
+#st-eldran-patch-confirm .st-epc-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 6px 14px 14px; }
+#st-eldran-patch-confirm .st-epc-btn { border: 1px solid #b39a6b; background: #faf4e6; color: #3c3224; border-radius: 4px; padding: 6px 16px; font: inherit; font-size: 13px; cursor: pointer; }
+#st-eldran-patch-confirm .st-epc-btn:hover { border-color: #8a7040; }
+#st-eldran-patch-confirm .st-epc-btn.primary { background: #3d5a48; border-color: #2e4536; color: #f4ebd6; }
+#st-eldran-patch-confirm .st-epc-btn.primary:hover { background: #476b56; }
+#st-eldran-patch-confirm .st-epc-btn:focus-visible { outline: 2px solid #a47630; outline-offset: 1px; }
 `;
 
 const statusState = {
@@ -59,8 +88,9 @@ const statusState = {
   tabPos: null,
   dragSuppressClick: false,
   lastDockSide: 'left',
-  autoOpened: false,
-  lastMode: '',
+  detailsOpen: true,
+  confirmBusy: false,
+  confirmBypass: false,
 };
 
 function loadTabPos() {
@@ -199,6 +229,93 @@ function installTabDrag(tab) {
   });
 }
 
+/* ---- 统一风格的确认 / 结果弹窗 ---- */
+const confirmState = { el: null, resolve: null, keyHandler: null, cancelValue: undefined };
+
+function ensureConfirmDom() {
+  if (confirmState.el && confirmState.el.isConnected) return confirmState.el;
+  const el = hostDoc.createElement('div');
+  el.id = 'st-eldran-patch-confirm';
+  el.innerHTML =
+    '<div class="st-epc-card" role="dialog" aria-modal="true">' +
+      '<div class="st-epc-head"><span class="st-epc-ico" aria-hidden="true">✦</span><span class="st-epc-title"></span></div>' +
+      '<div class="st-epc-body"></div>' +
+      '<div class="st-epc-foot"></div>' +
+    '</div>';
+  el.addEventListener('click', (e) => {
+    if (e.target === el) closeEldranDialog(confirmState.cancelValue);
+  });
+  (hostDoc.body || hostDoc.documentElement).appendChild(el);
+  confirmState.el = el;
+  return el;
+}
+
+function closeEldranDialog(value) {
+  const el = confirmState.el;
+  if (!el || !el.classList.contains('show')) return;
+  el.classList.remove('show');
+  const res = confirmState.resolve;
+  confirmState.resolve = null;
+  if (confirmState.keyHandler) {
+    try {
+      hostDoc.removeEventListener('keydown', confirmState.keyHandler, true);
+    } catch (e) {}
+    confirmState.keyHandler = null;
+  }
+  if (typeof res === 'function') res(value);
+}
+
+function showEldranDialog(opts) {
+  opts = opts || {};
+  ensureConfirmDom();
+  const el = confirmState.el;
+  if (confirmState.resolve) closeEldranDialog(undefined);
+  el.querySelector('.st-epc-title').textContent = String(opts.title || '提示');
+  el.querySelector('.st-epc-ico').textContent = String(opts.icon || '✦');
+  const body = el.querySelector('.st-epc-body');
+  if (opts.bodyHtml !== undefined) body.innerHTML = String(opts.bodyHtml);
+  else body.innerHTML = '<div class="st-epc-msg">' + escHtml(opts.message || '') + '</div>';
+  const foot = el.querySelector('.st-epc-foot');
+  foot.innerHTML = '';
+  const cancelValue = opts.cancelValue;
+  return new Promise((resolve) => {
+    confirmState.resolve = resolve;
+    confirmState.cancelValue = cancelValue;
+    (opts.buttons || [{ label: '确定', value: true, primary: true }]).forEach((b) => {
+      const btn = hostDoc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'st-epc-btn' + (b.primary ? ' primary' : '');
+      btn.textContent = b.label;
+      btn.addEventListener('click', () => closeEldranDialog(b.value));
+      foot.appendChild(btn);
+    });
+    confirmState.keyHandler = (e) => {
+      if (e && e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeEldranDialog(cancelValue);
+      }
+    };
+    try {
+      hostDoc.addEventListener('keydown', confirmState.keyHandler, true);
+    } catch (e) {}
+    el.classList.add('show');
+  });
+}
+
+function confirmEldran(title, message, okLabel) {
+  return showEldranDialog({
+    title: title,
+    icon: '✦',
+    message: message,
+    cancelValue: false,
+    buttons: [
+      { label: '取消', value: false },
+      { label: okLabel || '确认', value: true, primary: true },
+    ],
+  });
+}
+
 function ensureStatusDom() {
   if (!statusState.tab) {
     statusState.tabPos = loadTabPos();
@@ -243,7 +360,10 @@ function ensureStatusDom() {
   }
   if (!statusState.keyHandler) {
     statusState.keyHandler = (e) => {
-      if (e && e.key === 'Escape' && statusState.open) closeStatusPanel();
+      if (e && e.key === 'Escape' && statusState.open) {
+        if (confirmState.el && confirmState.el.classList.contains('show')) return;
+        closeStatusPanel();
+      }
     };
     try {
       hostDoc.addEventListener('keydown', statusState.keyHandler, true);
@@ -349,19 +469,92 @@ function hookStatusFrame() {
     d.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || !t.closest) return;
-      if (settings.mapModal && t.closest('[data-go="map"]')) {
+      if (t.closest('#st-ep-mvu-rerun')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        runMvuSelfCheck();
+        return;
+      }
+      const go = t.closest('[data-go]');
+      if (!go) return;
+      const kind = go.getAttribute('data-go');
+      if (kind === 'map' && settings.mapModal) {
         e.preventDefault();
         e.stopPropagation();
         if (e.stopImmediatePropagation) e.stopImmediatePropagation();
         openMapModal();
+        return;
+      }
+      if (kind === 'shop' || kind === 'battle') {
+        if (statusState.confirmBypass) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        if (statusState.confirmBusy) return;
+        statusState.confirmBusy = true;
+        const isShop = kind === 'shop';
+        confirmEldran(
+          isShop ? '前往商店' : '安排实战',
+          isShop ? '要前往商店看看吗？确认后将发送消息并打开商店界面。' : '要按孩子目前的实力安排一场实战吗？确认后将发送消息。',
+          isShop ? '去商店' : '开始实战'
+        ).then((ok) => {
+          statusState.confirmBusy = false;
+          if (!ok || disposed) return;
+          statusState.confirmBypass = true;
+          let origConfirm = null;
+          try {
+            origConfirm = hostWin.confirm;
+            hostWin.confirm = function () {
+              return true;
+            };
+          } catch (err) {}
+          try {
+            go.click();
+          } catch (err) {}
+          try {
+            if (origConfirm) hostWin.confirm = origConfirm;
+          } catch (err) {}
+          later(() => {
+            statusState.confirmBypass = false;
+          }, 80);
+        });
       }
     }, true);
+    d.addEventListener('toggle', (e) => {
+      const t = e.target;
+      if (t && t.id === 'es-details') statusState.detailsOpen = !!t.open;
+    }, true);
   } catch (e) {}
+}
+
+function applyDetailsOpen() {
+  let d = null;
+  try {
+    d = statusState.frame && statusState.frame.contentDocument;
+  } catch (e) {}
+  const det = d && d.getElementById ? d.getElementById('es-details') : null;
+  if (det) det.open = !!statusState.detailsOpen;
+}
+
+function setRerunBusy(busy) {
+  let d = null;
+  try {
+    d = statusState.frame && statusState.frame.contentDocument;
+  } catch (e) {}
+  const btn = d && d.getElementById ? d.getElementById('st-ep-mvu-rerun') : null;
+  if (btn) btn.classList.toggle('busy', !!busy);
 }
 
 function buildStatusDoc(raw) {
   let html = applyMacros(raw);
   if (settings.giftIcon) html = html.replace(/🎁\s*/g, GIFT_SPAN);
+  html = html.replace(/<details\b([^>]*\bid=["']es-details["'][^>]*)>/i, (m, attrs) => {
+    let a = String(attrs).replace(/\sopen(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/i, '');
+    if (statusState.detailsOpen) a += ' open';
+    return '<details' + a + '>';
+  });
+  html = html.replace(/(<span\s+id=["']es-sum-title["'][^>]*>)/i, RERUN_BTN_HTML + '$1');
   const styleTag = '<style>' + STATUS_INNER_CSS + '</style>';
   if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + styleTag);
   else html = styleTag + html;
@@ -420,8 +613,10 @@ function openStatusPanel() {
   }
   ensureStatusDom();
   statusState.open = true;
+  statusState.detailsOpen = true;
   syncStatusUi();
   ensureStatusFrame(false);
+  applyDetailsOpen();
 }
 
 function closeStatusPanel() {
@@ -537,31 +732,17 @@ function initStatus() {
   hookTavernEvent('MESSAGE_DELETED', refresh);
   hookTavernEvent('mag_variable_update_ended', refresh);
   hookTavernEvent('CHAT_CHANGED', () => {
-    if (settings.statusPanel && settings.statusMode === 'sidebar') {
-      statusState.open = true;
-      syncStatusUi();
-      scheduleStatusRefresh(600);
-    } else {
-      closeStatusPanel();
-      scheduleStatusRefresh(600);
-    }
+    closeStatusPanel();
+    scheduleStatusRefresh(600);
   });
 }
 
 function applyStatusSetting() {
-  if (statusState.lastMode !== settings.statusMode) {
-    statusState.lastMode = settings.statusMode;
-    statusState.autoOpened = false;
-  }
   if (settings.statusPanel) {
     ensureStatusDom();
     installSlashBridge();
     setStatusTakeover(true);
     registerStatusCommand();
-    if (settings.statusMode === 'sidebar' && !statusState.autoOpened) {
-      statusState.autoOpened = true;
-      statusState.open = true;
-    }
   } else {
     closeStatusPanel();
     setStatusTakeover(false);

@@ -48,6 +48,7 @@ function exposeApi() {
     openMapModal,
     closeMapModal,
     listStApiProfiles,
+    runMvuSelfCheck,
   };
   hostWin.__ST_ELDRAN_PATCH__ = api;
   return api;
@@ -94,7 +95,7 @@ function dispose() {
   } catch (e) {}
   try {
     hostDoc.documentElement.classList.remove('eldran-patch-dialogue-on');
-    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-status-panel', 'st-eldran-patch-status-scrim', 'st-eldran-patch-status-tab', 'st-eldran-patch-map-modal']
+    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-confirm', 'st-eldran-patch-status-panel', 'st-eldran-patch-status-scrim', 'st-eldran-patch-status-tab', 'st-eldran-patch-map-modal']
       .concat(MENU_IDS)
       .forEach((id) => {
         const n = hostDoc.getElementById(id);
