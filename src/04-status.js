@@ -95,6 +95,7 @@ const statusState = {
   detailsOpen: true,
   confirmBusy: false,
   confirmBypass: false,
+  tplSig: '',
 };
 
 function loadTabPos() {
@@ -565,18 +566,53 @@ function buildStatusDoc(raw) {
   return injectShim(html, buildStatusSnapshot());
 }
 
+/* 不重载 iframe，直接把新快照写进桥接层并触发原状态栏脚本自带的「重新读取」 */
+function updateStatusFrameInPlace(snap) {
+  const f = statusState.frame;
+  if (!f || !f.isConnected) return false;
+  let w = null;
+  let d = null;
+  try {
+    w = f.contentWindow;
+    d = f.contentDocument;
+  } catch (e) {
+    return false;
+  }
+  if (!w || !d || typeof w.__stEldranPatchSetSnapshot !== 'function') return false;
+  try {
+    w.__stEldranPatchSetSnapshot(snap);
+  } catch (e) {
+    return false;
+  }
+  try {
+    const btns = d.querySelectorAll('button');
+    let reread = null;
+    for (let i = 0; i < btns.length; i++) {
+      if (String(btns[i].textContent || '').trim() === '重新读取') {
+        reread = btns[i];
+        break;
+      }
+    }
+    if (!reread) return false;
+    reread.click();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function ensureStatusFrame(force) {
   ensureStatusDom();
   if (!statusState.body) return;
   const snap = buildStatusSnapshot();
+  const tplSig = settings.giftIcon ? 'g' : 'n';
   let sig = '';
   try {
-    sig = JSON.stringify(snap.latest && snap.latest.stat_data) + '|' + snap.currentId + '|' + (settings.giftIcon ? 'g' : 'n');
+    sig = JSON.stringify(snap.latest && snap.latest.stat_data) + '|' + snap.currentId + '|' + tplSig;
   } catch (e) {
     sig = 't' + Date.now();
   }
   if (!force && statusState.sig === sig && statusState.frame) return;
-  statusState.sig = sig;
   const raw = extractRegexHtml(STATUS_REGEX_NAME);
   if (!raw) {
     if (statusState.frame) {
@@ -588,6 +624,13 @@ function ensureStatusFrame(force) {
     statusState.body.innerHTML = '<div class="st-sp-empty">未找到角色卡正则「状态栏（MVU）」，请确认当前角色卡与正则未被删除。</div>';
     return;
   }
+  // 已有存活 iframe 且模板未变：只换数据、原地刷新，避免整页重载闪烁
+  if (!force && statusState.frame && statusState.frame.isConnected && statusState.hookedDoc && statusState.tplSig === tplSig) {
+    if (updateStatusFrameInPlace(snap)) {
+      statusState.sig = sig;
+      return;
+    }
+  }
   if (!statusState.frame || !statusState.frame.isConnected) {
     statusState.body.innerHTML = '';
     const f = hostDoc.createElement('iframe');
@@ -597,6 +640,8 @@ function ensureStatusFrame(force) {
     statusState.body.appendChild(f);
     statusState.frame = f;
   }
+  statusState.sig = sig;
+  statusState.tplSig = tplSig;
   statusState.hookedDoc = null;
   statusState.frame.srcdoc = buildStatusDoc(raw);
 }
@@ -635,12 +680,14 @@ function toggleStatusPanel() {
 }
 
 /* ---- 正则接管：停用原「状态栏（MVU）」，正文里不再显示；补丁关闭时恢复 ---- */
+const HIDE_FIND_REGEX = '/(?:<StatusPlaceHolderImpl\\s*\\/>|<UpdateVariable\\b[^>]*>[\\s\\S]*?<\\/UpdateVariable\\s*>|<UpdateVariable\\b[^>]*>[\\s\\S]*?<\\/update\\s*>|<update\\b[^>]*>[\\s\\S]*?<\\/update\\s*>|<(?:Analysis|analy[sz]e)\\b[^>]*>[\\s\\S]*?<\\/(?:Analysis|analy[sz]e)\\s*>|<JSONPatch\\b[^>]*>[\\s\\S]*?<\\/JSONPatch\\s*>|<\\/?(?:UpdateVariable|update|Analysis|analy[sz]e|JSONPatch)\\b[^>]*>)/gi';
+
 function makeHideRegex() {
   return {
     id: HIDE_REGEX_ID,
     script_name: HIDE_REGEX_NAME,
     enabled: true,
-    find_regex: '/<StatusPlaceHolderImpl\\s*\\/>/gi',
+    find_regex: HIDE_FIND_REGEX,
     replace_string: '',
     trim_strings: [],
     source: { ai_output: true, user_input: false, slash_command: false, world_info: false, reasoning: false },
@@ -668,7 +715,11 @@ async function setStatusTakeover(on) {
       const idx = next.findIndex((r) => r && r.script_name === STATUS_REGEX_NAME);
       if (on) {
         if (idx >= 0 && next[idx].enabled) next[idx] = Object.assign({}, next[idx], { enabled: false });
-        if (!next.some((r) => r && (r.id === HIDE_REGEX_ID || r.script_name === HIDE_REGEX_NAME))) next.push(makeHideRegex());
+        const hi = next.findIndex((r) => r && (r.id === HIDE_REGEX_ID || r.script_name === HIDE_REGEX_NAME));
+        if (hi < 0) next.push(makeHideRegex());
+        else if (String(next[hi].find_regex || '') !== HIDE_FIND_REGEX || String(next[hi].replace_string || '') !== '' || !next[hi].enabled) {
+          next[hi] = Object.assign({}, next[hi], { find_regex: HIDE_FIND_REGEX, replace_string: '', enabled: true });
+        }
       } else {
         if (idx >= 0 && !next[idx].enabled) next[idx] = Object.assign({}, next[idx], { enabled: true });
         const hi = next.findIndex((r) => r && (r.id === HIDE_REGEX_ID || r.script_name === HIDE_REGEX_NAME));

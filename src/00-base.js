@@ -158,6 +158,7 @@ function buildBridgeShim(snapshot) {
     'window.setChatMessages=function(){return Promise.resolve();};' +
     'window.Mvu={events:{},getMvuData:function(opt){return window.getVariables(opt);},getCurrentMvuData:function(){return S.latest||{};}};' +
     'window.waitGlobalInitialized=function(){return Promise.resolve();};' +
+    'window.__stEldranPatchSetSnapshot=function(n){S=n||{};};' +
     'window.triggerSlash=function(cmd){return new Promise(function(resolve,reject){var id="s"+(++seq);pending[id]={resolve:resolve,reject:reject};window.parent.postMessage({__stEldranPatch:"slash",id:id,cmd:String(cmd)},"*");});};' +
     '})();<\/script>';
 }
