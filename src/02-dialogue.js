@@ -23,6 +23,69 @@ function dlgSkinOf(p) {
   return 'classic';
 }
 
+function dlgFindFor(p, skinId, bilingual) {
+  if (p === 'psy') {
+    if (skinId === 'pixel') return bilingual ? DLG_PIXEL_SKIN.psy.find : DLG_PIXEL_PSY_FIND_PLAIN;
+    return bilingual ? DLG_PSY_FIND_BILINGUAL : DLG_ORIG_FIND.psy;
+  }
+  return bilingual ? DLG_DLG_FIND_BILINGUAL : DLG_ORIG_FIND.dlg;
+}
+
+/* ---- 内部功能：双语（$5 译文行，上方原文 + 中间虚线 + 下方译文） ---- */
+const DLG_BILINGUAL_MARK = '/*ST-ELDRAN-PATCH-BILINGUAL*/';
+
+function stripTransDiv(tpl, p) {
+  const c = 'emo-' + p;
+  const re = new RegExp('\\s*<div class="' + c + '-cn ' + c + '-trans">\\$5<\\/div>', 'g');
+  return String(tpl || '').replace(re, '');
+}
+
+function addTransDiv(tpl, p) {
+  const c = 'emo-' + p;
+  let s = stripTransDiv(tpl, p);
+  const re = new RegExp('(<div class="' + c + '-cn">\\$4<\\/div>)');
+  if (!re.test(s)) return s;
+  return s.replace(re, '$1\n      <div class="' + c + '-cn ' + c + '-trans">$5</div>');
+}
+
+function transCss(p) {
+  const c = '.emo-' + p;
+  if (p === 'psy') {
+    return '\n' + DLG_BILINGUAL_MARK + '\n' +
+      c + '-trans { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(160,138,95,.5); color: #a89e88; font-size: .92em; line-height: 1.6; }\n' +
+      c + '-trans:empty { display: none; }\n';
+  }
+  return '\n' + DLG_BILINGUAL_MARK + '\n' +
+    c + '-trans { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #c9b78f; color: #7a6a52; font-size: .92em; line-height: 1.6; }\n' +
+    c + '-trans:empty { display: none; }\n';
+}
+
+function applyBilingualToTemplate(tpl, p, on, isPixel) {
+  let s = String(tpl || '');
+  if (on) {
+    s = addTransDiv(s, p);
+    if (!isPixel) {
+      const end = s.lastIndexOf('</style>');
+      if (end >= 0) s = s.slice(0, end) + transCss(p) + s.slice(end);
+    }
+  } else {
+    s = stripTransDiv(s, p);
+  }
+  return s;
+}
+
+function stripBilingualPatch(text, p) {
+  let s = stripTransDiv(text, p);
+  let i = s.indexOf(DLG_BILINGUAL_MARK);
+  if (i >= 0) {
+    if (i > 0 && s.charAt(i - 1) === '\n') i -= 1;
+    const end = s.indexOf('</style>', i);
+    if (end >= 0) s = s.slice(0, i) + s.slice(end);
+    else s = s.slice(0, i);
+  }
+  return s;
+}
+
 function dlgOverrideCss(p, fs) {
   const c = '.emo-' + p;
   return '\n' + DLG_MARK + '\n' +
@@ -114,7 +177,7 @@ function stripDlgOverride(text) {
 }
 
 function normalizeDlgOriginal(text, p) {
-  let s = stripDlgOverride(text);
+  let s = stripBilingualPatch(stripDlgOverride(text), p);
   const i = s.indexOf('<style>');
   if (i < 0) return s;
   const head = s.slice(0, i);
@@ -192,7 +255,7 @@ function writeDlgBackup(b) {
 
 function isDlgPatchedText(text) {
   const s = String(text || '');
-  return s.indexOf(DLG_MARK) >= 0 || s.indexOf(DLG_PIXEL_MARK) >= 0;
+  return s.indexOf(DLG_MARK) >= 0 || s.indexOf(DLG_PIXEL_MARK) >= 0 || s.indexOf(DLG_BILINGUAL_MARK) >= 0;
 }
 
 let dlgRetry = 0;
@@ -239,17 +302,18 @@ async function applyDialogue() {
         }
         if (settings.dialogue) {
           const skinId = dlgSkinOf(d.p);
+          const bi = !!settings.bilingual;
           let builtRep = '';
           let builtFind = entry.find || DLG_ORIG_FIND[d.p];
           if (skinId === 'original') {
-            builtRep = entry.replace;
-            builtFind = entry.find || DLG_ORIG_FIND[d.p];
+            builtRep = applyBilingualToTemplate(entry.replace, d.p, bi, false);
+            builtFind = bi ? dlgFindFor(d.p, 'original', true) : (entry.find || DLG_ORIG_FIND[d.p]);
           } else if (skinId === 'pixel') {
-            builtRep = buildPixelDlg(d.p);
-            builtFind = dlgSkinFind(d.p, 'pixel', entry.find);
+            builtRep = applyBilingualToTemplate(buildPixelDlg(d.p), d.p, bi, true);
+            builtFind = dlgFindFor(d.p, 'pixel', bi);
           } else {
-            builtRep = buildPatchedDlg(entry.replace, d.p);
-            builtFind = dlgSkinFind(d.p, 'classic', entry.find);
+            builtRep = applyBilingualToTemplate(buildPatchedDlg(entry.replace, d.p), d.p, bi, false);
+            builtFind = dlgFindFor(d.p, 'classic', bi);
           }
           if (!builtRep) return;
           if (curRep !== builtRep || curFind !== builtFind) {

@@ -1,7 +1,7 @@
-/*! ST-Eldran-Patch v0.8.0 | 艾尔德兰角色卡补丁 | built 2026-12-25T18:30:33.651Z */
+/*! ST-Eldran-Patch v0.9.0 | 艾尔德兰角色卡补丁 | built 2026-12-25T18:34:40.259Z */
 (function () {
 'use strict';
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 
 /* ================= 00-base.js ================= */
 /* ================= 基础环境 ================= */
@@ -221,6 +221,7 @@ const DEFAULT_SETTINGS = {
   dialogueFont: '14',
   psySkin: 'classic',
   dlgSkin: 'classic',
+  bilingual: false,
   ruby: false,
   statusPanel: true,
   statusMode: 'sidebar',
@@ -228,7 +229,7 @@ const DEFAULT_SETTINGS = {
   mapModal: true,
   giftIcon: true,
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'ruby'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'bilingual', 'ruby'];
 const TEXT_KEYS = ['dialogueFont', 'psySkin', 'dlgSkin'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
@@ -288,6 +289,12 @@ const DLG_ORIG_FIND = {
   dlg: "/([^【】「」『』“”：\\r\\n]+?)[ \\t]*【([^】\\r\\n]+)】[ \\t]*（(-?\\d+(?:\\.\\d+)?)）[ \\t]*：[ \\t]*[“「『]((?<=“)[^”\\r\\n]+(?=”)|(?<=「)[^」\\r\\n]+(?=」)|(?<=『)[^』\\r\\n]+(?=』))[”」』]/g",
 };
 
+/* 双语模式用的扩展 findRegex（在原版基础上多捕获末尾可选「（译文）」为 $5） */
+const DLG_PSY_FIND_BILINGUAL = '/([^【】\\n]+)【([^】\\n]+)】（(-?\\d+(?:\\.\\d+)?)）：\\*([^*\\n]+)\\*(?:（([^）\\n]+)）)?/gs';
+const DLG_DLG_FIND_BILINGUAL = '/([^【】「」『』“”：\\r\\n]+?)[ \\t]*【([^】\\r\\n]+)】[ \\t]*（(-?\\d+(?:\\.\\d+)?)）[ \\t]*：[ \\t]*[“「『]((?<=“)[^”\\r\\n]+(?=”)|(?<=「)[^」\\r\\n]+(?=」)|(?<=『)[^』\\r\\n]+(?=』))[”」』](?:[ \\t]*（([^）\\r\\n]+)）)?/g';
+/* 像素心理样式在关闭双语时使用的 findRegex（不带 $5 捕获，末尾括号会原样留在框外） */
+const DLG_PIXEL_PSY_FIND_PLAIN = '/([^*：【】\\n]+) *【([^】\\n]+)】 *（(-?\\d+(?:\\.\\d+)?)） *： *\\*([^*\\n]+)\\*/g';
+
 /* 原卡「对话框·心理 / 对话框·对白」的原始 replaceString（兜底还原用，仅在前端备份丢失时使用） */
 const DLG_CLASSIC_FALLBACK = {
   psy: "<div class=\"emo-psy-dialogue\" data-char=\"$1\" data-mood=\"$2\">\n  <div class=\"emo-psy-avatar-side\">\n    <div class=\"emo-psy-avatar-img\">\n      <div class=\"emo-psy-avatar-photo\"></div>\n      <div class=\"emo-psy-face\">\n        <div class=\"emo-psy-eye emo-psy-eye-l\"></div>\n        <div class=\"emo-psy-eye emo-psy-eye-r\"></div>\n        <div class=\"emo-psy-mouth\"></div>\n        <div class=\"emo-psy-sweat\"></div>\n        <div class=\"emo-psy-tear emo-psy-tear-l\"></div>\n        <div class=\"emo-psy-tear emo-psy-tear-r\"></div>\n        <div class=\"emo-psy-blush emo-psy-blush-l\"></div>\n        <div class=\"emo-psy-blush emo-psy-blush-r\"></div>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"emo-psy-content\">\n    <div class=\"emo-psy-name-row\">\n      <div class=\"emo-psy-name-plate\">$1</div>\n      <div class=\"emo-psy-favor-plate\" data-favor=\"$3\">\n        <span class=\"emo-psy-favor-bar\">\n          <span class=\"emo-psy-favor-fill\" style=\"width:calc(max($3, -1 * $3) * 1%);\"></span>\n        </span>\n      </div>\n    </div>\n\n    <div class=\"emo-psy-text\">\n      <span class=\"emo-psy-corner emo-psy-corner-tl\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-tr\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-bl\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-br\"></span>\n\n      <div class=\"emo-psy-cn\">$4</div>\n    </div>\n  </div>\n</div>\n\n<style>\n@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap');\n\n.emo-psy-dialogue {\n  --mood: 196,170,116;\n  --ink: #d9d0bd;\n  --ink-dim: #a89e88;\n  --edge: #6b5a3e;\n  --edge-soft: rgba(160,138,95,.28);\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n  width: fit-content;\n  max-width: 100%;\n  margin: 10px 0;\n  clear: both;\n  color: var(--ink);\n  font-family: 'Noto Serif SC', serif;\n  font-size: 14px;\n  line-height: 1.55;\n}\n\n.emo-psy-dialogue * {\n  box-sizing: border-box;\n  font-family: inherit;\n}\n\n.emo-psy-avatar-side {\n  flex: 0 0 104px;\n  width: 104px;\n  min-width: 104px;\n  height: 104px;\n}\n\n.emo-psy-avatar-img {\n  position: relative;\n  width: 104px;\n  height: 104px;\n  overflow: hidden;\n  background:\n    radial-gradient(circle at 50% 36%, rgba(var(--mood),.14), transparent 58%),\n    repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0,rgba(255,255,255,.015) 1px,transparent 1px,transparent 4px),\n    linear-gradient(160deg,#2e2b24 0%,#262319 55%,#1e1b14 100%);\n  border: 1px solid #5c4e36;\n  border-radius: 10px;\n  box-shadow:\n    inset 0 0 0 3px rgba(255,255,255,.04),\n    inset 0 0 14px rgba(0,0,0,.5),\n    0 2px 6px rgba(0,0,0,.45);\n}\n\n.emo-psy-avatar-img::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  z-index: 1;\n  border: 1px solid rgba(160,138,95,.22);\n  border-radius: 7px;\n  pointer-events: none;\n}\n\n.emo-psy-avatar-photo {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  display: none;\n  background-size: cover;\n  background-position: center top;\n  background-repeat: no-repeat;\n  border-radius: 9px;\n}\n\n.emo-psy-face {\n  position: relative;\n  width: 78px;\n  height: 78px;\n  margin: 13px auto 0;\n  z-index: 3;\n}\n\n.emo-psy-eye {\n  position: absolute;\n  top: 25px;\n  width: 11px;\n  height: 11px;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-eye-l { left: 11px; }\n.emo-psy-eye-r { right: 11px; }\n\n.emo-psy-mouth {\n  position: absolute;\n  left: 50%;\n  top: 49px;\n  width: 25px;\n  height: 11px;\n  transform: translateX(-50%);\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0 0 25px 25px;\n}\n\n.emo-psy-sweat {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  width: 6px;\n  height: 10px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n  opacity: 0;\n  transform: rotate(15deg);\n}\n\n.emo-psy-tear {\n  position: absolute;\n  top: 38px;\n  width: 5px;\n  height: 12px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n  opacity: 0;\n}\n\n.emo-psy-tear-l { left: 13px; }\n.emo-psy-tear-r { right: 13px; }\n\n.emo-psy-blush {\n  position: absolute;\n  top: 39px;\n  width: 14px;\n  height: 8px;\n  border-radius: 50%;\n  background: rgba(var(--mood),.45);\n  opacity: 0;\n}\n\n.emo-psy-blush-l { left: 4px; }\n.emo-psy-blush-r { right: 4px; }\n\n.emo-psy-content {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: flex-start;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.emo-psy-name-row {\n  display: inline-flex;\n  align-items: stretch;\n  gap: 6px;\n  max-width: 100%;\n  margin-bottom: 5px;\n}\n\n.emo-psy-name-plate {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  min-height: 27px;\n  padding: 0 9px;\n  color: #e8d6a8;\n  background: linear-gradient(90deg,#241f16,#33301f 55%,#221e15);\n  border: 1px solid #6b5a3e;\n  border-radius: 3px;\n  font-size: 13px;\n  font-weight: 700;\n  letter-spacing: 2px;\n  line-height: 1;\n  box-shadow: inset 0 1px rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.5);\n}\n\n.emo-psy-name-plate::before,\n.emo-psy-name-plate::after {\n  content: \"❖\";\n  font-size: 9px;\n  color: #9b8455;\n}\n\n.emo-psy-name-plate::before { margin-right: 6px; }\n.emo-psy-name-plate::after { margin-left: 6px; }\n\n.emo-psy-favor-plate {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 27px;\n  padding: 0 8px;\n  background: linear-gradient(180deg,#2c2820,#23201a);\n  border: 1px solid #5c4e36;\n  border-radius: 3px;\n  box-shadow: inset 0 1px rgba(255,255,255,.05), 0 1px 3px rgba(0,0,0,.45);\n  white-space: nowrap;\n}\n\n.emo-psy-favor-plate[data-favor=\"0\"] { display: none; }\n\n.emo-psy-favor-bar {\n  position: relative;\n  display: inline-block;\n  width: 53px;\n  height: 7px;\n  overflow: hidden;\n  background: #1c1912;\n  border: 1px solid #4a3f2c;\n  border-radius: 2px;\n  box-shadow: inset 0 1px 2px rgba(0,0,0,.6);\n}\n\n.emo-psy-favor-fill {\n  display: block;\n  height: 100%;\n  border-radius: 1px;\n  background: linear-gradient(90deg,#6f8259,#b3c48a);\n  box-shadow: inset 0 1px rgba(255,255,255,.18);\n}\n\n.emo-psy-favor-plate[data-favor^=\"-\"] .emo-psy-favor-bar {\n  display: flex;\n  flex-direction: row-reverse;\n}\n\n.emo-psy-favor-plate[data-favor^=\"-\"] .emo-psy-favor-fill {\n  background: linear-gradient(90deg,#7d3f39,#c07a6b);\n  box-shadow: inset 0 1px rgba(255,255,255,.15);\n}\n\n.emo-psy-text {\n  position: relative;\n  display: inline-block;\n  min-width: 70px;\n  max-width: 100%;\n  padding: 11px 16px 12px;\n  color: var(--ink);\n  background:\n    radial-gradient(circle at 6% 0%, rgba(196,170,116,.06), transparent 38%),\n    radial-gradient(circle at 100% 100%, rgba(160,120,80,.06), transparent 40%),\n    repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0,rgba(255,255,255,.012) 1px,transparent 1px,transparent 4px),\n    rgba(32,29,23,.94);\n  border: 1px solid #5c4e36;\n  border-radius: 4px;\n  line-height: 1.55;\n  box-shadow: inset 0 0 0 2px rgba(255,255,255,.03), 0 2px 8px rgba(0,0,0,.45);\n}\n\n.emo-psy-text::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  border: 1px solid rgba(160,138,95,.14);\n  border-radius: 2px;\n  pointer-events: none;\n}\n\n.emo-psy-text::after {\n  content: \"\";\n  position: absolute;\n  left: 22px;\n  right: 22px;\n  top: -1px;\n  height: 1px;\n  background: linear-gradient(90deg,transparent,rgba(155,132,85,.7),transparent);\n}\n\n.emo-psy-corner {\n  position: absolute;\n  width: 9px;\n  height: 9px;\n  z-index: 2;\n  pointer-events: none;\n}\n\n.emo-psy-corner-tl { left: 5px; top: 5px; border-left: 1px solid #9b8455; border-top: 1px solid #9b8455; }\n.emo-psy-corner-tr { right: 5px; top: 5px; border-right: 1px solid #9b8455; border-top: 1px solid #9b8455; }\n.emo-psy-corner-bl { left: 5px; bottom: 5px; border-left: 1px solid rgba(155,132,85,.45); border-bottom: 1px solid rgba(155,132,85,.45); }\n.emo-psy-corner-br { right: 5px; bottom: 5px; border-right: 1px solid rgba(155,132,85,.45); border-bottom: 1px solid rgba(155,132,85,.45); }\n\n.emo-psy-cn {\n  position: relative;\n  z-index: 3;\n  color: var(--ink);\n  font-size: 14px;\n  letter-spacing: .5px;\n  line-height: 1.6;\n  text-indent: 1em;\n  overflow-wrap: anywhere;\n}\n\n.emo-psy-dialogue[data-mood=\"高兴\"] { --mood: 214,176,88; }\n.emo-psy-dialogue[data-mood=\"不高兴\"] { --mood: 196,118,110; }\n.emo-psy-dialogue[data-mood=\"悲伤\"] { --mood: 128,158,198; }\n.emo-psy-dialogue[data-mood=\"惊讶\"] { --mood: 178,180,148; }\n.emo-psy-dialogue[data-mood=\"害羞\"] { --mood: 214,146,160; }\n.emo-psy-dialogue[data-mood=\"无语\"] { --mood: 172,158,198; }\n.emo-psy-dialogue[data-mood=\"平静\"] { --mood: 132,170,146; }\n\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-eye {\n  top: 22px;\n  width: 15px;\n  height: 8px;\n  border-radius: 15px 15px 0 0;\n  background: transparent;\n  border-top: 3px solid rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-mouth {\n  top: 41px;\n  width: 34px;\n  height: 18px;\n  border: 0;\n  border-bottom: 3px solid rgb(var(--mood));\n  border-radius: 0 0 34px 34px;\n  background: transparent;\n}\n\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-eye {\n  width: 15px;\n  height: 8px;\n  border-radius: 0 0 8px 8px;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-mouth {\n  width: 26px;\n  height: 10px;\n  border: 0;\n  border-top: 3px solid rgb(var(--mood));\n  border-radius: 26px 26px 0 0;\n}\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-eye {\n  width: 11px;\n  height: 13px;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-mouth {\n  width: 22px;\n  height: 12px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n  border-radius: 22px 22px 0 0;\n}\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-tear { opacity: 1; }\n\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-eye {\n  top: 21px;\n  width: 15px;\n  height: 15px;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-mouth {\n  top: 45px;\n  width: 12px;\n  height: 20px;\n  border: 0;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-eye {\n  width: 14px;\n  height: 14px;\n  background: transparent;\n  border: 2px solid rgb(var(--mood));\n  border-radius: 50%;\n}\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-mouth {\n  width: 12px;\n  height: 8px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n  border-radius: 12px 12px 0 0;\n}\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-blush { opacity: 1; }\n\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-eye {\n  width: 14px;\n  height: 4px;\n  border-radius: 0;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-mouth {\n  width: 16px;\n  height: 0;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"平静\"] .emo-psy-eye {\n  width: 11px;\n  height: 11px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n}\n\n.emo-psy-dialogue[data-mood=\"平静\"] .emo-psy-mouth {\n  top: 51px;\n  width: 18px;\n  height: 6px;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0 0 18px 18px;\n}\n\n@media (max-width:520px) {\n  .emo-psy-dialogue { gap: 9px; }\n  .emo-psy-avatar-side,\n  .emo-psy-avatar-img { width: 84px; min-width: 84px; height: 84px; }\n  .emo-psy-face { transform: scale(.82); transform-origin: center; }\n  .emo-psy-text { padding: 9px 12px 10px; }\n  .emo-psy-name-plate { padding: 0 8px; letter-spacing: 1.5px; }\n  .emo-psy-favor-bar { width: 42px; }\n  .emo-psy-cn { font-size: 13px; }\n}\n</style>",
@@ -337,6 +344,69 @@ function dlgSkinOf(p) {
   if (v === 'original') return 'original';
   if (v === 'pixel' && DLG_PIXEL_SKIN[p]) return 'pixel';
   return 'classic';
+}
+
+function dlgFindFor(p, skinId, bilingual) {
+  if (p === 'psy') {
+    if (skinId === 'pixel') return bilingual ? DLG_PIXEL_SKIN.psy.find : DLG_PIXEL_PSY_FIND_PLAIN;
+    return bilingual ? DLG_PSY_FIND_BILINGUAL : DLG_ORIG_FIND.psy;
+  }
+  return bilingual ? DLG_DLG_FIND_BILINGUAL : DLG_ORIG_FIND.dlg;
+}
+
+/* ---- 内部功能：双语（$5 译文行，上方原文 + 中间虚线 + 下方译文） ---- */
+const DLG_BILINGUAL_MARK = '/*ST-ELDRAN-PATCH-BILINGUAL*/';
+
+function stripTransDiv(tpl, p) {
+  const c = 'emo-' + p;
+  const re = new RegExp('\\s*<div class="' + c + '-cn ' + c + '-trans">\\$5<\\/div>', 'g');
+  return String(tpl || '').replace(re, '');
+}
+
+function addTransDiv(tpl, p) {
+  const c = 'emo-' + p;
+  let s = stripTransDiv(tpl, p);
+  const re = new RegExp('(<div class="' + c + '-cn">\\$4<\\/div>)');
+  if (!re.test(s)) return s;
+  return s.replace(re, '$1\n      <div class="' + c + '-cn ' + c + '-trans">$5</div>');
+}
+
+function transCss(p) {
+  const c = '.emo-' + p;
+  if (p === 'psy') {
+    return '\n' + DLG_BILINGUAL_MARK + '\n' +
+      c + '-trans { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(160,138,95,.5); color: #a89e88; font-size: .92em; line-height: 1.6; }\n' +
+      c + '-trans:empty { display: none; }\n';
+  }
+  return '\n' + DLG_BILINGUAL_MARK + '\n' +
+    c + '-trans { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #c9b78f; color: #7a6a52; font-size: .92em; line-height: 1.6; }\n' +
+    c + '-trans:empty { display: none; }\n';
+}
+
+function applyBilingualToTemplate(tpl, p, on, isPixel) {
+  let s = String(tpl || '');
+  if (on) {
+    s = addTransDiv(s, p);
+    if (!isPixel) {
+      const end = s.lastIndexOf('</style>');
+      if (end >= 0) s = s.slice(0, end) + transCss(p) + s.slice(end);
+    }
+  } else {
+    s = stripTransDiv(s, p);
+  }
+  return s;
+}
+
+function stripBilingualPatch(text, p) {
+  let s = stripTransDiv(text, p);
+  let i = s.indexOf(DLG_BILINGUAL_MARK);
+  if (i >= 0) {
+    if (i > 0 && s.charAt(i - 1) === '\n') i -= 1;
+    const end = s.indexOf('</style>', i);
+    if (end >= 0) s = s.slice(0, i) + s.slice(end);
+    else s = s.slice(0, i);
+  }
+  return s;
 }
 
 function dlgOverrideCss(p, fs) {
@@ -430,7 +500,7 @@ function stripDlgOverride(text) {
 }
 
 function normalizeDlgOriginal(text, p) {
-  let s = stripDlgOverride(text);
+  let s = stripBilingualPatch(stripDlgOverride(text), p);
   const i = s.indexOf('<style>');
   if (i < 0) return s;
   const head = s.slice(0, i);
@@ -508,7 +578,7 @@ function writeDlgBackup(b) {
 
 function isDlgPatchedText(text) {
   const s = String(text || '');
-  return s.indexOf(DLG_MARK) >= 0 || s.indexOf(DLG_PIXEL_MARK) >= 0;
+  return s.indexOf(DLG_MARK) >= 0 || s.indexOf(DLG_PIXEL_MARK) >= 0 || s.indexOf(DLG_BILINGUAL_MARK) >= 0;
 }
 
 let dlgRetry = 0;
@@ -555,17 +625,18 @@ async function applyDialogue() {
         }
         if (settings.dialogue) {
           const skinId = dlgSkinOf(d.p);
+          const bi = !!settings.bilingual;
           let builtRep = '';
           let builtFind = entry.find || DLG_ORIG_FIND[d.p];
           if (skinId === 'original') {
-            builtRep = entry.replace;
-            builtFind = entry.find || DLG_ORIG_FIND[d.p];
+            builtRep = applyBilingualToTemplate(entry.replace, d.p, bi, false);
+            builtFind = bi ? dlgFindFor(d.p, 'original', true) : (entry.find || DLG_ORIG_FIND[d.p]);
           } else if (skinId === 'pixel') {
-            builtRep = buildPixelDlg(d.p);
-            builtFind = dlgSkinFind(d.p, 'pixel', entry.find);
+            builtRep = applyBilingualToTemplate(buildPixelDlg(d.p), d.p, bi, true);
+            builtFind = dlgFindFor(d.p, 'pixel', bi);
           } else {
-            builtRep = buildPatchedDlg(entry.replace, d.p);
-            builtFind = dlgSkinFind(d.p, 'classic', entry.find);
+            builtRep = applyBilingualToTemplate(buildPatchedDlg(entry.replace, d.p), d.p, bi, false);
+            builtFind = dlgFindFor(d.p, 'classic', bi);
           }
           if (!builtRep) return;
           if (curRep !== builtRep || curFind !== builtFind) {
@@ -747,14 +818,23 @@ function ensurePanel() {
             '<option value="classic">原版 · 布局修正</option>' +
             '<option value="pixel">像素暗黑</option>' +
           '</select>' +
-          '<div class="st-ep-hint"><b>原版</b>：卡里原始样式，不做任何改动；<b>原版 · 布局修正</b>：原版外观 + 头像/名牌同行、文本框通栏；<b>像素暗黑</b>：像素风重制（心理框为暗黑像素、支持 $5 附注与振假名；对白框为原版浅色羊皮纸配色的像素风）。</div>' +
+          '<div class="st-ep-hint"><b>原版</b>：卡里原始外观；<b>原版 · 布局修正</b>：原版外观 + 头像/名牌同行、文本框通栏；<b>像素暗黑</b>：像素风外观（心理框为暗黑像素、对白框为原版浅色羊皮纸配色的像素风）。</div>' +
           '<div class="st-ep-label" style="margin-top:10px">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
           '<input type="range" id="st-ep-dlg-fs" min="11" max="22" step="1" value="14" style="width:100%;accent-color:#3d5a48">' +
-          '<div class="st-ep-hint">对白与心理的文本字号（11–22px），两套样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
+          '<div class="st-ep-hint">对白与心理的文本字号（11–22px），任意样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
         '</div>' +
-        '<div class="st-ep-mini">' +
-          '<div class="st-ep-name">内置振假名（汉字[かな] → ruby，像素样式配套）</div>' +
-          '<button type="button" class="st-ep-sw" data-key="ruby" role="switch" aria-label="内置振假名"></button>' +
+        '<div class="st-ep-block">' +
+          '<div class="st-ep-label">内部功能（与外观样式独立，任意样式下都可开启）</div>' +
+          '<div class="st-ep-mini" style="border-bottom:0;padding:6px 0">' +
+            '<div class="st-ep-name">双语（上层原文 · 中间短线 · 下层译文）</div>' +
+            '<button type="button" class="st-ep-sw" data-key="bilingual" role="switch" aria-label="双语"></button>' +
+          '</div>' +
+          '<div class="st-ep-hint" style="margin-top:0">开启后，AI 在心理话/台词末尾多写的 <b>（译文）</b> 会被收进框内，显示为原文下方的分隔线与译文；没有写译文时只显示原文。</div>' +
+          '<div class="st-ep-mini" style="border-bottom:0;padding:6px 0;margin-top:4px">' +
+            '<div class="st-ep-name">注音（汉字[かな] → ruby）</div>' +
+            '<button type="button" class="st-ep-sw" data-key="ruby" role="switch" aria-label="注音"></button>' +
+          '</div>' +
+          '<div class="st-ep-hint" style="margin-top:0">开启后，正文里的 <b>汉字[かな]</b> 写法（如 嬉[うれ]）会渲染成带注音的 ruby 小字；不写也不影响。</div>' +
         '</div>' +
         '<div class="st-ep-row">' +
           '<div class="st-ep-info"><div class="st-ep-name">状态栏独立面板</div><div class="st-ep-desc">停用原「状态栏（MVU）」正则，改为独立面板显示最新一楼数据（功能不变）。关闭补丁会恢复原正则。</div></div>' +
@@ -805,10 +885,7 @@ function ensurePanel() {
       const val = seg.getAttribute('data-val');
       if (opt && val && settings[opt] !== val) {
         settings[opt] = val;
-        if (opt === 'psySkin' && val === 'pixel') {
-          settings.ruby = true;
-          if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
-        }
+        if (opt === 'psySkin' && val === 'pixel' && String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
         saveSettings();
         applyAll();
       }
@@ -837,10 +914,7 @@ function ensurePanel() {
     psySel.addEventListener('change', () => {
       const v = psySel.value === 'pixel' ? 'pixel' : psySel.value === 'original' ? 'original' : 'classic';
       settings.psySkin = v;
-      if (v === 'pixel') {
-        settings.ruby = true;
-        if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
-      }
+      if (v === 'pixel' && String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
       saveSettings();
       applyAll();
     });

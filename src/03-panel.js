@@ -82,14 +82,23 @@ function ensurePanel() {
             '<option value="classic">原版 · 布局修正</option>' +
             '<option value="pixel">像素暗黑</option>' +
           '</select>' +
-          '<div class="st-ep-hint"><b>原版</b>：卡里原始样式，不做任何改动；<b>原版 · 布局修正</b>：原版外观 + 头像/名牌同行、文本框通栏；<b>像素暗黑</b>：像素风重制（心理框为暗黑像素、支持 $5 附注与振假名；对白框为原版浅色羊皮纸配色的像素风）。</div>' +
+          '<div class="st-ep-hint"><b>原版</b>：卡里原始外观；<b>原版 · 布局修正</b>：原版外观 + 头像/名牌同行、文本框通栏；<b>像素暗黑</b>：像素风外观（心理框为暗黑像素、对白框为原版浅色羊皮纸配色的像素风）。</div>' +
           '<div class="st-ep-label" style="margin-top:10px">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
           '<input type="range" id="st-ep-dlg-fs" min="11" max="22" step="1" value="14" style="width:100%;accent-color:#3d5a48">' +
-          '<div class="st-ep-hint">对白与心理的文本字号（11–22px），两套样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
+          '<div class="st-ep-hint">对白与心理的文本字号（11–22px），任意样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
         '</div>' +
-        '<div class="st-ep-mini">' +
-          '<div class="st-ep-name">内置振假名（汉字[かな] → ruby，像素样式配套）</div>' +
-          '<button type="button" class="st-ep-sw" data-key="ruby" role="switch" aria-label="内置振假名"></button>' +
+        '<div class="st-ep-block">' +
+          '<div class="st-ep-label">内部功能（与外观样式独立，任意样式下都可开启）</div>' +
+          '<div class="st-ep-mini" style="border-bottom:0;padding:6px 0">' +
+            '<div class="st-ep-name">双语（上层原文 · 中间短线 · 下层译文）</div>' +
+            '<button type="button" class="st-ep-sw" data-key="bilingual" role="switch" aria-label="双语"></button>' +
+          '</div>' +
+          '<div class="st-ep-hint" style="margin-top:0">开启后，AI 在心理话/台词末尾多写的 <b>（译文）</b> 会被收进框内，显示为原文下方的分隔线与译文；没有写译文时只显示原文。</div>' +
+          '<div class="st-ep-mini" style="border-bottom:0;padding:6px 0;margin-top:4px">' +
+            '<div class="st-ep-name">注音（汉字[かな] → ruby）</div>' +
+            '<button type="button" class="st-ep-sw" data-key="ruby" role="switch" aria-label="注音"></button>' +
+          '</div>' +
+          '<div class="st-ep-hint" style="margin-top:0">开启后，正文里的 <b>汉字[かな]</b> 写法（如 嬉[うれ]）会渲染成带注音的 ruby 小字；不写也不影响。</div>' +
         '</div>' +
         '<div class="st-ep-row">' +
           '<div class="st-ep-info"><div class="st-ep-name">状态栏独立面板</div><div class="st-ep-desc">停用原「状态栏（MVU）」正则，改为独立面板显示最新一楼数据（功能不变）。关闭补丁会恢复原正则。</div></div>' +
@@ -140,10 +149,7 @@ function ensurePanel() {
       const val = seg.getAttribute('data-val');
       if (opt && val && settings[opt] !== val) {
         settings[opt] = val;
-        if (opt === 'psySkin' && val === 'pixel') {
-          settings.ruby = true;
-          if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
-        }
+        if (opt === 'psySkin' && val === 'pixel' && String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
         saveSettings();
         applyAll();
       }
@@ -172,10 +178,7 @@ function ensurePanel() {
     psySel.addEventListener('change', () => {
       const v = psySel.value === 'pixel' ? 'pixel' : psySel.value === 'original' ? 'original' : 'classic';
       settings.psySkin = v;
-      if (v === 'pixel') {
-        settings.ruby = true;
-        if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
-      }
+      if (v === 'pixel' && String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
       saveSettings();
       applyAll();
     });

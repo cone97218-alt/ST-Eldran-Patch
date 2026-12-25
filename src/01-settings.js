@@ -4,6 +4,7 @@ const DEFAULT_SETTINGS = {
   dialogueFont: '14',
   psySkin: 'classic',
   dlgSkin: 'classic',
+  bilingual: false,
   ruby: false,
   statusPanel: true,
   statusMode: 'sidebar',
@@ -11,7 +12,7 @@ const DEFAULT_SETTINGS = {
   mapModal: true,
   giftIcon: true,
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'ruby'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'bilingual', 'ruby'];
 const TEXT_KEYS = ['dialogueFont', 'psySkin', 'dlgSkin'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
