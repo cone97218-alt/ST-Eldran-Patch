@@ -45,39 +45,84 @@ function saveMvuSettings() {
   } catch (e) {}
 }
 
-function findMvuScriptId() {
+function thApi(name) {
   try {
-    if (typeof getScriptTrees !== 'function') return '';
-    const hits = [];
-    const walk = (nodes) => {
-      (nodes || []).forEach((n) => {
+    if (name === 'getScriptTrees' && typeof getScriptTrees === 'function') return getScriptTrees;
+  } catch (e) {}
+  try {
+    if (name === 'eventEmit' && typeof eventEmit === 'function') return eventEmit;
+  } catch (e) {}
+  try {
+    const T = window.TavernHelper;
+    if (T && typeof T[name] === 'function') return T[name].bind(T);
+  } catch (e) {}
+  try {
+    const T = hostWin.TavernHelper;
+    if (T && typeof T[name] === 'function') return T[name].bind(T);
+  } catch (e) {}
+  return null;
+}
+
+function findMvuScriptId() {
+  const hitRe = /MagVarUpdate|mvu_variable_update|MVU变量框架/i;
+  const collect = (root, hits) => {
+    const seen = [];
+    const walk = (nodes, depth) => {
+      if (!nodes || depth > 6) return;
+      const arr = Array.isArray(nodes) ? nodes : null;
+      if (!arr) {
+        if (typeof nodes !== 'object') return;
+        if (nodes.id && typeof nodes.content === 'string' && hitRe.test(nodes.content)) hits.push(String(nodes.id));
+        Object.keys(nodes).forEach((k) => {
+          const v = nodes[k];
+          if (v && typeof v === 'object' && seen.indexOf(v) < 0) {
+            seen.push(v);
+            walk(v, depth + 1);
+          }
+        });
+        return;
+      }
+      arr.forEach((n) => {
         if (!n || typeof n !== 'object') return;
-        const content = String(n.content || '');
-        if (content && /MagVarUpdate|mvu_variable_update|MVU变量框架/i.test(content)) {
-          if (n.id) hits.push(String(n.id));
-        }
-        if (Array.isArray(n.scripts)) walk(n.scripts);
-        if (Array.isArray(n.children)) walk(n.children);
+        if (n.id && typeof n.content === 'string' && hitRe.test(n.content)) hits.push(String(n.id));
+        if (Array.isArray(n.scripts)) walk(n.scripts, depth + 1);
+        if (Array.isArray(n.children)) walk(n.children, depth + 1);
       });
     };
-    walk(getScriptTrees({ type: 'character' }) || []);
-    if (!hits.length) walk(getScriptTrees({ type: 'global' }) || []);
-    return hits.length ? hits[hits.length - 1] : '';
-  } catch (e) {
-    return '';
+    walk(root, 0);
+  };
+  const hits = [];
+  try {
+    const getTrees = thApi('getScriptTrees');
+    if (getTrees) {
+      collect(getTrees({ type: 'character' }) || [], hits);
+      if (!hits.length) collect(getTrees({ type: 'global' }) || [], hits);
+    }
+  } catch (e) {}
+  if (!hits.length) {
+    try {
+      const es = hostWin.SillyTavern && hostWin.SillyTavern.extensionSettings;
+      if (es) {
+        ['tavern_helper', 'JS-Slash-Runner', 'TavernHelper'].forEach((k) => {
+          if (es[k] && typeof es[k] === 'object') collect(es[k], hits);
+        });
+      }
+    } catch (e) {}
   }
+  return hits.length ? hits[hits.length - 1] : '';
 }
 
 /* 触发 MVU 重新读取 extensionSettings.mvu_settings（MVU 通过 listenPreferenceState 的偏好事件刷新内存设置） */
 function reloadMvuSettings() {
   try {
-    if (typeof eventEmit !== 'function') return false;
+    const emit = thApi('eventEmit');
+    if (!emit) return false;
     const id = findMvuScriptId();
     if (!id) return false;
-    eventEmit(MVU_PREF_KEY, id);
+    emit(MVU_PREF_KEY, id);
     later(() => {
       try {
-        eventEmit(MVU_PREF_KEY, '');
+        emit(MVU_PREF_KEY, '');
       } catch (e) {}
     }, 150);
     return true;
@@ -215,4 +260,31 @@ function applyMvuSetting() {
   cleanupLegacyMvuRegex();
   if (settings.mvuTakeover) applyMvuTakeover();
   else if (mvuState.appliedSig || readMvuBackup()) restoreMvuTakeover();
+}
+
+/* 看门狗：开启接管后如果主 AI 仍在输出 <UpdateVariable>，说明 MVU 内存设置还是旧的，再触发一次重载并提醒刷新 */
+function initMvu() {
+  hookTavernEvent('MESSAGE_RECEIVED', (messageId) => {
+    if (!settings.mvuTakeover) return;
+    let id = typeof messageId === 'number' ? messageId : -1;
+    if (id < 0) {
+      try {
+        id = getLastMessageId();
+      } catch (e) {
+        return;
+      }
+    }
+    later(() => {
+      if (!settings.mvuTakeover || disposed) return;
+      try {
+        const msgs = getChatMessages(id) || [];
+        const raw = String((msgs[0] && msgs[0].message) || '');
+        if (/<UpdateVariable\b/i.test(raw)) {
+          mvuState.appliedSig = '';
+          applyMvuTakeover();
+          toast('warning', 'MVU 仍按「随 AI 输出」运行：主 AI 还在输出变量更新，请刷新一次页面让 MVU 加载新设置');
+        }
+      } catch (e) {}
+    }, 900);
+  });
 }

@@ -67,6 +67,11 @@ function ensurePanel() {
           '<div class="st-ep-info"><div class="st-ep-name">对白·心理布局修正</div><div class="st-ep-desc">头像与名牌同一行、文本框通栏加宽。只接管显示样式，不改原正则与变量。</div></div>' +
           '<button type="button" class="st-ep-sw" data-key="dialogue" role="switch" aria-label="对白·心理布局修正"></button>' +
         '</div>' +
+        '<div class="st-ep-block">' +
+          '<div class="st-ep-label">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
+          '<input type="range" id="st-ep-dlg-fs" min="11" max="22" step="1" value="14" style="width:100%;accent-color:#3d5a48">' +
+          '<div class="st-ep-hint">对白与心理的文本字号（11–22px）；松手后应用，会更新一次正则并刷新聊天。</div>' +
+        '</div>' +
         '<div class="st-ep-row">' +
           '<div class="st-ep-info"><div class="st-ep-name">状态栏独立面板</div><div class="st-ep-desc">停用原「状态栏（MVU）」正则，改为独立面板显示最新一楼数据（功能不变）。关闭补丁会恢复原正则。</div></div>' +
           '<button type="button" class="st-ep-sw" data-key="statusPanel" role="switch" aria-label="状态栏独立面板"></button>' +
@@ -83,6 +88,10 @@ function ensurePanel() {
             '<button type="button" data-opt="statusSize" data-val="window">窗口</button>' +
             '<button type="button" data-opt="statusSize" data-val="fullscreen">全屏</button>' +
           '</div>' +
+        '</div>' +
+        '<div class="st-ep-mini">' +
+          '<div class="st-ep-name">状态栏礼物图标（替换 🎁 为线性小图标）</div>' +
+          '<button type="button" class="st-ep-sw" data-key="giftIcon" role="switch" aria-label="状态栏礼物图标"></button>' +
         '</div>' +
         '<div class="st-ep-row">' +
           '<div class="st-ep-info"><div class="st-ep-name">地图弹窗</div><div class="st-ep-desc">点状态栏里的「地图」不再发消息生成新楼层，直接弹出地图浮层。</div></div>' +
@@ -153,6 +162,18 @@ function ensurePanel() {
     if (act === 'close') closePanel();
     else if (act === 'update') doCheckUpdate(btn);
   });
+  const fsInp = el.querySelector('#st-ep-dlg-fs');
+  if (fsInp) {
+    fsInp.addEventListener('input', () => {
+      const v = el.querySelector('#st-ep-dlg-fs-val');
+      if (v) v.textContent = fsInp.value + 'px';
+    });
+    fsInp.addEventListener('change', () => {
+      settings.dialogueFont = String(fsInp.value || '14');
+      saveSettings();
+      applyAll();
+    });
+  }
   const channelSel = el.querySelector('#st-ep-mvu-channel');
   if (channelSel) {
     channelSel.addEventListener('change', () => {
@@ -235,6 +256,10 @@ function syncPanel() {
     const val = btn.getAttribute('data-val');
     btn.classList.toggle('on', settings[opt] === val);
   });
+  const fsInp = panelEl.querySelector('#st-ep-dlg-fs');
+  const fsVal = panelEl.querySelector('#st-ep-dlg-fs-val');
+  if (fsVal) fsVal.textContent = dlgFontSize() + 'px';
+  if (fsInp && hostDoc.activeElement !== fsInp) fsInp.value = String(dlgFontSize());
   const box = panelEl.querySelector('#st-ep-mvu-box');
   if (box) box.classList.toggle('show', !!settings.mvuTakeover);
   const trigInp = panelEl.querySelector('#st-ep-mvu-trigger');

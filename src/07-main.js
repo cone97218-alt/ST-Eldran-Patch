@@ -8,7 +8,7 @@ function ensureHostStyle() {
     el.id = STYLE_ID;
     (hostDoc.head || hostDoc.documentElement).appendChild(el);
   }
-  el.textContent = DIALOGUE_CSS + PANEL_CSS + STATUS_CSS + MAP_CSS;
+  el.textContent = PANEL_CSS + STATUS_CSS + MAP_CSS;
 }
 
 function applyAll() {
@@ -121,6 +121,7 @@ function dispose() {
   loadSettings();
   ensureHostStyle();
   initStatus();
+  initMvu();
   mountMenuEntry();
   ensurePanel();
   applyAll();

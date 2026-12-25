@@ -1,10 +1,12 @@
 /* ================= 设置存取 ================= */
 const DEFAULT_SETTINGS = {
   dialogue: true,
+  dialogueFont: '14',
   statusPanel: true,
   statusMode: 'sidebar',
   statusSize: 'window',
   mapModal: true,
+  giftIcon: true,
   mvuTakeover: false,
   mvuChannel: '',
   mvuModel: '',
@@ -12,8 +14,8 @@ const DEFAULT_SETTINGS = {
   mvuTrigger: '',
   mvuMinChars: '0',
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'mvuTakeover', 'mvuNonBlocking'];
-const TEXT_KEYS = ['mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'mvuTakeover', 'mvuNonBlocking'];
+const TEXT_KEYS = ['dialogueFont', 'mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
 function loadSettings() {
