@@ -31,8 +31,6 @@ const PANEL_CSS = `
 #st-eldran-patch-panel select.st-ep-select:hover { border-color: #8a7040; background-color: #f6eedb; }
 #st-eldran-patch-panel select.st-ep-select:focus { outline: none; border-color: #3d5a48; box-shadow: 0 0 0 2px rgba(61,90,72,.22); }
 #st-eldran-patch-panel select.st-ep-select option { background: #faf4e6; color: #3c3224; font-weight: 600; }
-#st-eldran-patch-panel .st-ep-mvu { display: none; }
-#st-eldran-patch-panel .st-ep-mvu.show { display: block; }
 #st-eldran-patch-panel .st-ep-hint { font-size: 11px; line-height: 1.65; color: #746348; margin-top: 4px; }
 #st-eldran-patch-panel .st-ep-hint b { color: #33463a; }
 #st-eldran-patch-panel .st-ep-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 14px 13px; }
@@ -118,36 +116,6 @@ function ensurePanel() {
           '<div class="st-ep-info"><div class="st-ep-name">地图弹窗</div><div class="st-ep-desc">点状态栏里的「地图」不再发消息生成新楼层，直接弹出地图浮层。</div></div>' +
           '<button type="button" class="st-ep-sw" data-key="mapModal" role="switch" aria-label="地图弹窗"></button>' +
         '</div>' +
-        '<div class="st-ep-row">' +
-          '<div class="st-ep-info"><div class="st-ep-name">MVU 变量解析（副 API 接管）</div><div class="st-ep-desc">接管 MVU 原生的「额外模型解析」：带 [mvu_update] 的世界书条目不发给主 AI，改由副 API 根据正文单独生成变量更新。</div></div>' +
-          '<button type="button" class="st-ep-sw" data-key="mvuTakeover" role="switch" aria-label="MVU 变量解析"></button>' +
-        '</div>' +
-        '<div class="st-ep-mvu" id="st-ep-mvu-box">' +
-          '<div class="st-ep-block">' +
-            '<label class="st-ep-label" for="st-ep-mvu-channel">副 API 渠道（ST-API）</label>' +
-            '<select id="st-ep-mvu-channel"></select>' +
-          '</div>' +
-          '<div class="st-ep-block">' +
-            '<label class="st-ep-label" for="st-ep-mvu-model">模型</label>' +
-            '<select id="st-ep-mvu-model"></select>' +
-          '</div>' +
-          '<div class="st-ep-mini">' +
-            '<div class="st-ep-name">异步非阻塞解析（推荐开）</div>' +
-            '<button type="button" class="st-ep-sw" data-key="mvuNonBlocking" role="switch" aria-label="异步非阻塞解析"></button>' +
-          '</div>' +
-          '<div class="st-ep-block">' +
-            '<label class="st-ep-label" for="st-ep-mvu-trigger">触发标签（可选，正则）</label>' +
-            '<input type="text" id="st-ep-mvu-trigger" placeholder="留空＝每条 AI 回复都解析">' +
-          '</div>' +
-          '<div class="st-ep-block">' +
-            '<label class="st-ep-label" for="st-ep-mvu-minchars">最小请求字数（可选）</label>' +
-            '<input type="text" id="st-ep-mvu-minchars" placeholder="0">' +
-          '</div>' +
-          '<div class="st-ep-hint">' +
-            '开启后由 MVU 原生逻辑接管：带 <b>[mvu_update]</b> 的词条只发给副 API（不发给主 AI），带 <b>[mvu_plot]</b> 的词条只发给主 AI，其余两边都发；主 AI 不再需要输出变量更新块，变量更新由副 API 根据正文在后台异步生成并写回。' +
-            '<br>渠道与密钥直接取自 ST-API；切换渠道后会自动写入 MVU 设置（如未生效刷新一次页面即可）。' +
-          '</div>' +
-        '</div>' +
       '</div>' +
       '<div class="st-ep-foot">' +
         '<button type="button" class="st-ep-btn" data-act="update">检查更新</button>' +
@@ -221,73 +189,12 @@ function ensurePanel() {
       applyAll();
     });
   }
-  const channelSel = el.querySelector('#st-ep-mvu-channel');
-  if (channelSel) {
-    channelSel.addEventListener('change', () => {
-      settings.mvuChannel = channelSel.value || '';
-      settings.mvuModel = '';
-      saveSettings();
-      populateMvuChannels();
-      applyAll();
-    });
-  }
-  const modelSel = el.querySelector('#st-ep-mvu-model');
-  if (modelSel) {
-    modelSel.addEventListener('change', () => {
-      settings.mvuModel = modelSel.value || '';
-      saveSettings();
-      applyAll();
-    });
-  }
-  const trigInp = el.querySelector('#st-ep-mvu-trigger');
-  if (trigInp) {
-    trigInp.addEventListener('change', () => {
-      settings.mvuTrigger = trigInp.value || '';
-      saveSettings();
-      applyAll();
-    });
-  }
-  const minInp = el.querySelector('#st-ep-mvu-minchars');
-  if (minInp) {
-    minInp.addEventListener('change', () => {
-      settings.mvuMinChars = minInp.value || '0';
-      saveSettings();
-      applyAll();
-    });
-  }
   (hostDoc.body || hostDoc.documentElement).appendChild(el);
   panelEl = el;
   try {
     hostDoc.addEventListener('keydown', onPanelKey, true);
   } catch (e) {}
   return el;
-}
-
-function populateMvuChannels() {
-  if (!panelEl) return;
-  const sel = panelEl.querySelector('#st-ep-mvu-channel');
-  const modSel = panelEl.querySelector('#st-ep-mvu-model');
-  if (!sel || !modSel) return;
-  const profiles = listStApiProfiles();
-  let html = '<option value="">（未选择：请先在 ST-API 里配置渠道）</option>';
-  profiles.forEach((p) => {
-    html += '<option value="' + escHtml(p.id) + '">' + escHtml(p.name) + (p.model ? ' · ' + escHtml(p.model) : '') + '</option>';
-  });
-  if (settings.mvuChannel && !profiles.some((p) => p.id === settings.mvuChannel)) {
-    html += '<option value="' + escHtml(settings.mvuChannel) + '">' + escHtml(settings.mvuChannel) + '（ST-API 里未找到）</option>';
-  }
-  sel.innerHTML = html;
-  sel.value = settings.mvuChannel || '';
-  const cur = profiles.find((p) => p.id === settings.mvuChannel);
-  const models = cur && Array.isArray(cur.models) ? cur.models.slice() : [];
-  if (cur && cur.model && models.indexOf(cur.model) < 0) models.unshift(cur.model);
-  let mh = '<option value="">默认（' + escHtml((cur && cur.model) || '渠道默认模型') + '）</option>';
-  models.forEach((m) => {
-    mh += '<option value="' + escHtml(m) + '">' + escHtml(m) + '</option>';
-  });
-  modSel.innerHTML = mh;
-  modSel.value = settings.mvuModel || '';
-  if (modSel.value !== (settings.mvuModel || '')) modSel.value = '';
 }
 
 function syncPanel() {
@@ -311,17 +218,10 @@ function syncPanel() {
   const fsVal = panelEl.querySelector('#st-ep-dlg-fs-val');
   if (fsVal) fsVal.textContent = dlgFontSize() + 'px';
   if (fsInp && hostDoc.activeElement !== fsInp) fsInp.value = String(dlgFontSize());
-  const box = panelEl.querySelector('#st-ep-mvu-box');
-  if (box) box.classList.toggle('show', !!settings.mvuTakeover);
-  const trigInp = panelEl.querySelector('#st-ep-mvu-trigger');
-  if (trigInp && hostDoc.activeElement !== trigInp) trigInp.value = settings.mvuTrigger || '';
-  const minInp = panelEl.querySelector('#st-ep-mvu-minchars');
-  if (minInp && hostDoc.activeElement !== minInp) minInp.value = settings.mvuMinChars || '0';
 }
 
 function openPanel() {
   ensurePanel();
-  populateMvuChannels();
   panelEl.classList.add('show');
   syncPanel();
 }

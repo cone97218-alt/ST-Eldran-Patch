@@ -10,15 +10,9 @@ const DEFAULT_SETTINGS = {
   statusSize: 'window',
   mapModal: true,
   giftIcon: true,
-  mvuTakeover: false,
-  mvuChannel: '',
-  mvuModel: '',
-  mvuNonBlocking: true,
-  mvuTrigger: '',
-  mvuMinChars: '0',
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'ruby', 'mvuTakeover', 'mvuNonBlocking'];
-const TEXT_KEYS = ['dialogueFont', 'psySkin', 'dlgSkin', 'mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'ruby'];
+const TEXT_KEYS = ['dialogueFont', 'psySkin', 'dlgSkin'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
 function loadSettings() {
@@ -31,7 +25,7 @@ function loadSettings() {
   }
   settings = Object.assign({}, DEFAULT_SETTINGS, obj && typeof obj === 'object' ? obj : {});
   BOOL_KEYS.forEach((k) => {
-    settings[k] = k === 'mvuTakeover' ? settings[k] === true : settings[k] !== false;
+    settings[k] = settings[k] !== false;
   });
   TEXT_KEYS.forEach((k) => {
     settings[k] = typeof settings[k] === 'string' ? settings[k] : String(DEFAULT_SETTINGS[k] || '');

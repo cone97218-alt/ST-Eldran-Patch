@@ -1,6 +1,6 @@
 {
-  "version": "0.7.1",
-  "buildHash": "0d81af4e73825645",
-  "builtAt": "2026-12-25T18:27:25.289Z",
+  "version": "0.8.0",
+  "buildHash": "1099f082fefe481c",
+  "builtAt": "2026-12-25T18:30:33.836Z",
   "bundle": "dist/st-eldran-patch.js"
 }

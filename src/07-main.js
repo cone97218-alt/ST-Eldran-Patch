@@ -16,7 +16,6 @@ function applyAll() {
   applyRubyRegex();
   applyStatusSetting();
   applyMapSetting();
-  applyMvuSetting();
   syncPanel();
 }
 
@@ -40,16 +39,11 @@ function exposeApi() {
     toggleMapModal(v) {
       setSetting('mapModal', v === undefined ? !settings.mapModal : v);
     },
-    toggleMvuTakeover(v) {
-      setSetting('mvuTakeover', v === undefined ? !settings.mvuTakeover : v);
-    },
     openStatusPanel,
     closeStatusPanel,
     toggleStatusPanel,
     openMapModal,
     closeMapModal,
-    listStApiProfiles,
-    runMvuSelfCheck,
   };
   hostWin.__ST_ELDRAN_PATCH__ = api;
   return api;
@@ -111,7 +105,35 @@ function dispose() {
   } catch (e) {}
 }
 
+/* 旧版本（<=0.7.x）的 MVU 接管备份一次性还原并清理 */
+function restoreLegacyMvuBackupOnce() {
+  try {
+    const key = 'st-eldran-patch:mvu-backup:v1';
+    const raw = hostWin.localStorage.getItem(key);
+    if (!raw) return;
+    const bk = JSON.parse(raw);
+    const st = hostWin.SillyTavern;
+    if (bk && st && st.extensionSettings) {
+      const ms = st.extensionSettings.mvu_settings;
+      if (ms && typeof ms === 'object') {
+        if (typeof bk.更新方式 === 'string' && bk.更新方式) ms.更新方式 = bk.更新方式;
+        if (bk.额外模型解析配置 && typeof bk.额外模型解析配置 === 'object') {
+          ms.额外模型解析配置 = Object.assign({}, ms.额外模型解析配置 && typeof ms.额外模型解析配置 === 'object' ? ms.额外模型解析配置 : {}, bk.额外模型解析配置);
+        }
+        if (bk.兼容性 && typeof bk.兼容性 === 'object') {
+          ms.兼容性 = Object.assign({}, ms.兼容性 && typeof ms.兼容性 === 'object' ? ms.兼容性 : {}, bk.兼容性);
+        }
+        try {
+          if (typeof st.saveSettingsDebounced === 'function') st.saveSettingsDebounced();
+        } catch (e) {}
+      }
+    }
+    hostWin.localStorage.removeItem(key);
+  } catch (e) {}
+}
+
 (function boot() {
+  restoreLegacyMvuBackupOnce();
   try {
     const prev = hostWin.__ST_ELDRAN_PATCH_DISPOSE__;
     if (typeof prev === 'function') {
@@ -123,7 +145,6 @@ function dispose() {
   loadSettings();
   ensureHostStyle();
   initStatus();
-  initMvu();
   mountMenuEntry();
   ensurePanel();
   applyAll();
