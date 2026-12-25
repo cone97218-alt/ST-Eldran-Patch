@@ -102,6 +102,14 @@ function unhookTavernEvents() {
   tavernHandlers.length = 0;
 }
 
+let regexUpdateChain = Promise.resolve();
+/* 串行化角色卡正则更新，避免多个补丁同时 read-modify-write 互相覆盖 */
+function enqueueRegexUpdate(fn) {
+  const run = regexUpdateChain.then(fn, fn);
+  regexUpdateChain = run.catch(() => {});
+  return run;
+}
+
 function getCharRegexes() {
   try {
     return getTavernRegexes({ type: 'character', name: 'current' }) || [];

@@ -663,7 +663,7 @@ async function setStatusTakeover(on) {
   try {
     if (typeof updateTavernRegexesWith !== 'function' || typeof getTavernRegexes !== 'function') return;
     if (!statusTakeoverNeeded(on)) return;
-    await updateTavernRegexesWith((list) => {
+    await enqueueRegexUpdate(() => updateTavernRegexesWith((list) => {
       const next = list.slice();
       const idx = next.findIndex((r) => r && r.script_name === STATUS_REGEX_NAME);
       if (on) {
@@ -675,7 +675,7 @@ async function setStatusTakeover(on) {
         if (hi >= 0) next.splice(hi, 1);
       }
       return next;
-    }, { type: 'character', name: 'current' });
+    }, { type: 'character', name: 'current' }));
   } catch (e) {
     console.warn('[ST-Eldran-Patch] 状态栏正则接管失败', e);
   }

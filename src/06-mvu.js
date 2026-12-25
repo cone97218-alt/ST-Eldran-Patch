@@ -251,7 +251,7 @@ function cleanupLegacyMvuRegex() {
     const list = getCharRegexes();
     const cur = list.find((r) => r && (r.id === PROMPT_STRIP_ID || r.script_name === PROMPT_STRIP_NAME));
     if (cur) {
-      Promise.resolve(updateTavernRegexesWith((l) => l.filter((r) => !(r && (r.id === PROMPT_STRIP_ID || r.script_name === PROMPT_STRIP_NAME))), { type: 'character', name: 'current' })).catch(() => {});
+      Promise.resolve(enqueueRegexUpdate(() => updateTavernRegexesWith((l) => l.filter((r) => !(r && (r.id === PROMPT_STRIP_ID || r.script_name === PROMPT_STRIP_NAME))), { type: 'character', name: 'current' }))).catch(() => {});
     }
   } catch (e) {}
 }
