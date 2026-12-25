@@ -1,0 +1,112 @@
+/* ================= 启动 / 销毁 ================= */
+let apiRef = null;
+
+function ensureHostStyle() {
+  let el = hostDoc.getElementById(STYLE_ID);
+  if (!el) {
+    el = hostDoc.createElement('style');
+    el.id = STYLE_ID;
+    (hostDoc.head || hostDoc.documentElement).appendChild(el);
+  }
+  el.textContent = DIALOGUE_CSS + OPENING_HOST_CSS + PANEL_CSS;
+}
+
+function applyAll() {
+  applyDialogue();
+  applyOpeningSetting();
+  syncOpeningUi();
+  syncPanel();
+}
+
+function exposeApi() {
+  const api = {
+    version: VERSION,
+    slug: SLUG,
+    get settings() {
+      return Object.assign({}, settings);
+    },
+    setSetting,
+    openPanel,
+    closePanel,
+    toggleDialogue(v) {
+      setSetting('dialogue', v === undefined ? !settings.dialogue : v);
+    },
+    toggleOpening(v) {
+      setSetting('opening', v === undefined ? !settings.opening : v);
+    },
+    toggleOpeningFullscreen,
+    rescan: scanOpening,
+  };
+  hostWin.__ST_ELDRAN_PATCH__ = api;
+  return api;
+}
+
+function dispose() {
+  if (disposed) return;
+  disposed = true;
+  timers.forEach((t) => {
+    try {
+      hostWin.clearTimeout(t);
+    } catch (e) {}
+  });
+  timers.clear();
+  if (menuRetry) {
+    try {
+      hostWin.clearInterval(menuRetry);
+    } catch (e) {}
+    menuRetry = 0;
+  }
+  try {
+    if (openingObserver) openingObserver.disconnect();
+  } catch (e) {}
+  try {
+    if (menuObserver) menuObserver.disconnect();
+  } catch (e) {}
+  try {
+    if (typeof eventRemoveListener === 'function') {
+      tavernHandlers.forEach(([ev, fn]) => eventRemoveListener(ev, fn));
+    }
+  } catch (e) {}
+  try {
+    hostDoc.removeEventListener('keydown', onPanelKey, true);
+  } catch (e) {}
+  try {
+    hostDoc.documentElement.classList.remove('eldran-patch-dialogue-on', 'eldran-patch-opening-on', 'eldran-patch-opening-expanded');
+    hostDoc.querySelectorAll('.eldran-patch-opening-fs').forEach((el) => el.classList.remove('eldran-patch-opening-fs'));
+    hostDoc.querySelectorAll('.eldran-patch-opening-doc').forEach((el) => el.classList.remove('eldran-patch-opening-doc'));
+    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-opening-bar', 'st-eldran-patch-opening-pill', MENU_ITEM_ID].forEach((id) => {
+      const n = hostDoc.getElementById(id);
+      if (n) n.remove();
+    });
+  } catch (e) {}
+  try {
+    if (hostWin.__ST_ELDRAN_PATCH_DISPOSE__ === dispose) delete hostWin.__ST_ELDRAN_PATCH_DISPOSE__;
+  } catch (e) {}
+  try {
+    if (hostWin.__ST_ELDRAN_PATCH__ === apiRef) delete hostWin.__ST_ELDRAN_PATCH__;
+  } catch (e) {}
+}
+
+(function boot() {
+  try {
+    const prev = hostWin.__ST_ELDRAN_PATCH_DISPOSE__;
+    if (typeof prev === 'function') {
+      try {
+        prev();
+      } catch (e) {}
+    }
+  } catch (e) {}
+  loadSettings();
+  ensureHostStyle();
+  initOpening();
+  mountMenuEntry();
+  ensurePanel();
+  applyAll();
+  apiRef = exposeApi();
+  try {
+    hostWin.__ST_ELDRAN_PATCH_DISPOSE__ = dispose;
+  } catch (e) {}
+  later(() => scheduleOpeningScan(120), 260);
+  later(() => scanOpening(), 1200);
+  console.info('[ST-Eldran-Patch] v' + VERSION + ' 已启动');
+})();

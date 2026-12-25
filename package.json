@@ -1,0 +1,11 @@
+{
+  "name": "st-eldran-patch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "艾尔德兰角色卡前端补丁合集（对话框布局 / 开场白全屏），独立酒馆助手脚本",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check dist/st-eldran-patch.js"
+  }
+}
