@@ -2,6 +2,9 @@
 const DEFAULT_SETTINGS = {
   dialogue: true,
   dialogueFont: '14',
+  psySkin: 'classic',
+  dlgSkin: 'classic',
+  ruby: false,
   statusPanel: true,
   statusMode: 'sidebar',
   statusSize: 'window',
@@ -14,8 +17,8 @@ const DEFAULT_SETTINGS = {
   mvuTrigger: '',
   mvuMinChars: '0',
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'mvuTakeover', 'mvuNonBlocking'];
-const TEXT_KEYS = ['dialogueFont', 'mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'ruby', 'mvuTakeover', 'mvuNonBlocking'];
+const TEXT_KEYS = ['dialogueFont', 'psySkin', 'dlgSkin', 'mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
 function loadSettings() {
@@ -33,6 +36,8 @@ function loadSettings() {
   TEXT_KEYS.forEach((k) => {
     settings[k] = typeof settings[k] === 'string' ? settings[k] : String(DEFAULT_SETTINGS[k] || '');
   });
+  if (settings.psySkin !== 'pixel') settings.psySkin = 'classic';
+  if (settings.dlgSkin !== 'pixel') settings.dlgSkin = 'classic';
   if (settings.statusMode !== 'sidebar' && settings.statusMode !== 'command') settings.statusMode = 'sidebar';
   if (settings.statusSize !== 'window' && settings.statusSize !== 'fullscreen') settings.statusSize = 'window';
   return settings;

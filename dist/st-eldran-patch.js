@@ -1,7 +1,7 @@
-/*! ST-Eldran-Patch v0.6.3 | 艾尔德兰角色卡补丁 | built 2026-12-25T17:53:22.894Z */
+/*! ST-Eldran-Patch v0.7.0 | 艾尔德兰角色卡补丁 | built 2026-12-25T18:23:28.823Z */
 (function () {
 'use strict';
-const VERSION = "0.6.3";
+const VERSION = "0.7.0";
 
 /* ================= 00-base.js ================= */
 /* ================= 基础环境 ================= */
@@ -219,6 +219,9 @@ function installSlashBridge() {
 const DEFAULT_SETTINGS = {
   dialogue: true,
   dialogueFont: '14',
+  psySkin: 'classic',
+  dlgSkin: 'classic',
+  ruby: false,
   statusPanel: true,
   statusMode: 'sidebar',
   statusSize: 'window',
@@ -231,8 +234,8 @@ const DEFAULT_SETTINGS = {
   mvuTrigger: '',
   mvuMinChars: '0',
 };
-const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'mvuTakeover', 'mvuNonBlocking'];
-const TEXT_KEYS = ['dialogueFont', 'mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'giftIcon', 'ruby', 'mvuTakeover', 'mvuNonBlocking'];
+const TEXT_KEYS = ['dialogueFont', 'psySkin', 'dlgSkin', 'mvuChannel', 'mvuModel', 'mvuTrigger', 'mvuMinChars'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
 function loadSettings() {
@@ -250,6 +253,8 @@ function loadSettings() {
   TEXT_KEYS.forEach((k) => {
     settings[k] = typeof settings[k] === 'string' ? settings[k] : String(DEFAULT_SETTINGS[k] || '');
   });
+  if (settings.psySkin !== 'pixel') settings.psySkin = 'classic';
+  if (settings.dlgSkin !== 'pixel') settings.dlgSkin = 'classic';
   if (settings.statusMode !== 'sidebar' && settings.statusMode !== 'command') settings.statusMode = 'sidebar';
   if (settings.statusSize !== 'window' && settings.statusSize !== 'fullscreen') settings.statusSize = 'window';
   return settings;
@@ -281,10 +286,40 @@ function setSettingValue(key, value) {
   applyAll();
 }
 
+/* ================= 01b-skins.js ================= */
+/* ================= 内置对话框样式包（不导入正则，脚本内切换） ================= */
+const DLG_ORIG_FIND = {
+  psy: "/([^【】\\n]+)【([^】\\n]+)】（(-?\\d+(?:\\.\\d+)?)）：\\*([^*\\n]+)\\*/gs",
+  dlg: "/([^【】「」『』“”：\\r\\n]+?)[ \\t]*【([^】\\r\\n]+)】[ \\t]*（(-?\\d+(?:\\.\\d+)?)）[ \\t]*：[ \\t]*[“「『]((?<=“)[^”\\r\\n]+(?=”)|(?<=「)[^」\\r\\n]+(?=」)|(?<=『)[^』\\r\\n]+(?=』))[”」』]/g",
+};
+
+/* 原卡「对话框·心理 / 对话框·对白」的原始 replaceString（兜底还原用，仅在前端备份丢失时使用） */
+const DLG_CLASSIC_FALLBACK = {
+  psy: "<div class=\"emo-psy-dialogue\" data-char=\"$1\" data-mood=\"$2\">\n  <div class=\"emo-psy-avatar-side\">\n    <div class=\"emo-psy-avatar-img\">\n      <div class=\"emo-psy-avatar-photo\"></div>\n      <div class=\"emo-psy-face\">\n        <div class=\"emo-psy-eye emo-psy-eye-l\"></div>\n        <div class=\"emo-psy-eye emo-psy-eye-r\"></div>\n        <div class=\"emo-psy-mouth\"></div>\n        <div class=\"emo-psy-sweat\"></div>\n        <div class=\"emo-psy-tear emo-psy-tear-l\"></div>\n        <div class=\"emo-psy-tear emo-psy-tear-r\"></div>\n        <div class=\"emo-psy-blush emo-psy-blush-l\"></div>\n        <div class=\"emo-psy-blush emo-psy-blush-r\"></div>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"emo-psy-content\">\n    <div class=\"emo-psy-name-row\">\n      <div class=\"emo-psy-name-plate\">$1</div>\n      <div class=\"emo-psy-favor-plate\" data-favor=\"$3\">\n        <span class=\"emo-psy-favor-bar\">\n          <span class=\"emo-psy-favor-fill\" style=\"width:calc(max($3, -1 * $3) * 1%);\"></span>\n        </span>\n      </div>\n    </div>\n\n    <div class=\"emo-psy-text\">\n      <span class=\"emo-psy-corner emo-psy-corner-tl\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-tr\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-bl\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-br\"></span>\n\n      <div class=\"emo-psy-cn\">$4</div>\n    </div>\n  </div>\n</div>\n\n<style>\n@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap');\n\n.emo-psy-dialogue {\n  --mood: 196,170,116;\n  --ink: #d9d0bd;\n  --ink-dim: #a89e88;\n  --edge: #6b5a3e;\n  --edge-soft: rgba(160,138,95,.28);\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n  width: fit-content;\n  max-width: 100%;\n  margin: 10px 0;\n  clear: both;\n  color: var(--ink);\n  font-family: 'Noto Serif SC', serif;\n  font-size: 14px;\n  line-height: 1.55;\n}\n\n.emo-psy-dialogue * {\n  box-sizing: border-box;\n  font-family: inherit;\n}\n\n.emo-psy-avatar-side {\n  flex: 0 0 104px;\n  width: 104px;\n  min-width: 104px;\n  height: 104px;\n}\n\n.emo-psy-avatar-img {\n  position: relative;\n  width: 104px;\n  height: 104px;\n  overflow: hidden;\n  background:\n    radial-gradient(circle at 50% 36%, rgba(var(--mood),.14), transparent 58%),\n    repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0,rgba(255,255,255,.015) 1px,transparent 1px,transparent 4px),\n    linear-gradient(160deg,#2e2b24 0%,#262319 55%,#1e1b14 100%);\n  border: 1px solid #5c4e36;\n  border-radius: 10px;\n  box-shadow:\n    inset 0 0 0 3px rgba(255,255,255,.04),\n    inset 0 0 14px rgba(0,0,0,.5),\n    0 2px 6px rgba(0,0,0,.45);\n}\n\n.emo-psy-avatar-img::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  z-index: 1;\n  border: 1px solid rgba(160,138,95,.22);\n  border-radius: 7px;\n  pointer-events: none;\n}\n\n.emo-psy-avatar-photo {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  display: none;\n  background-size: cover;\n  background-position: center top;\n  background-repeat: no-repeat;\n  border-radius: 9px;\n}\n\n.emo-psy-face {\n  position: relative;\n  width: 78px;\n  height: 78px;\n  margin: 13px auto 0;\n  z-index: 3;\n}\n\n.emo-psy-eye {\n  position: absolute;\n  top: 25px;\n  width: 11px;\n  height: 11px;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-eye-l { left: 11px; }\n.emo-psy-eye-r { right: 11px; }\n\n.emo-psy-mouth {\n  position: absolute;\n  left: 50%;\n  top: 49px;\n  width: 25px;\n  height: 11px;\n  transform: translateX(-50%);\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0 0 25px 25px;\n}\n\n.emo-psy-sweat {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  width: 6px;\n  height: 10px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n  opacity: 0;\n  transform: rotate(15deg);\n}\n\n.emo-psy-tear {\n  position: absolute;\n  top: 38px;\n  width: 5px;\n  height: 12px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n  opacity: 0;\n}\n\n.emo-psy-tear-l { left: 13px; }\n.emo-psy-tear-r { right: 13px; }\n\n.emo-psy-blush {\n  position: absolute;\n  top: 39px;\n  width: 14px;\n  height: 8px;\n  border-radius: 50%;\n  background: rgba(var(--mood),.45);\n  opacity: 0;\n}\n\n.emo-psy-blush-l { left: 4px; }\n.emo-psy-blush-r { right: 4px; }\n\n.emo-psy-content {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: flex-start;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.emo-psy-name-row {\n  display: inline-flex;\n  align-items: stretch;\n  gap: 6px;\n  max-width: 100%;\n  margin-bottom: 5px;\n}\n\n.emo-psy-name-plate {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  min-height: 27px;\n  padding: 0 9px;\n  color: #e8d6a8;\n  background: linear-gradient(90deg,#241f16,#33301f 55%,#221e15);\n  border: 1px solid #6b5a3e;\n  border-radius: 3px;\n  font-size: 13px;\n  font-weight: 700;\n  letter-spacing: 2px;\n  line-height: 1;\n  box-shadow: inset 0 1px rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.5);\n}\n\n.emo-psy-name-plate::before,\n.emo-psy-name-plate::after {\n  content: \"❖\";\n  font-size: 9px;\n  color: #9b8455;\n}\n\n.emo-psy-name-plate::before { margin-right: 6px; }\n.emo-psy-name-plate::after { margin-left: 6px; }\n\n.emo-psy-favor-plate {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 27px;\n  padding: 0 8px;\n  background: linear-gradient(180deg,#2c2820,#23201a);\n  border: 1px solid #5c4e36;\n  border-radius: 3px;\n  box-shadow: inset 0 1px rgba(255,255,255,.05), 0 1px 3px rgba(0,0,0,.45);\n  white-space: nowrap;\n}\n\n.emo-psy-favor-plate[data-favor=\"0\"] { display: none; }\n\n.emo-psy-favor-bar {\n  position: relative;\n  display: inline-block;\n  width: 53px;\n  height: 7px;\n  overflow: hidden;\n  background: #1c1912;\n  border: 1px solid #4a3f2c;\n  border-radius: 2px;\n  box-shadow: inset 0 1px 2px rgba(0,0,0,.6);\n}\n\n.emo-psy-favor-fill {\n  display: block;\n  height: 100%;\n  border-radius: 1px;\n  background: linear-gradient(90deg,#6f8259,#b3c48a);\n  box-shadow: inset 0 1px rgba(255,255,255,.18);\n}\n\n.emo-psy-favor-plate[data-favor^=\"-\"] .emo-psy-favor-bar {\n  display: flex;\n  flex-direction: row-reverse;\n}\n\n.emo-psy-favor-plate[data-favor^=\"-\"] .emo-psy-favor-fill {\n  background: linear-gradient(90deg,#7d3f39,#c07a6b);\n  box-shadow: inset 0 1px rgba(255,255,255,.15);\n}\n\n.emo-psy-text {\n  position: relative;\n  display: inline-block;\n  min-width: 70px;\n  max-width: 100%;\n  padding: 11px 16px 12px;\n  color: var(--ink);\n  background:\n    radial-gradient(circle at 6% 0%, rgba(196,170,116,.06), transparent 38%),\n    radial-gradient(circle at 100% 100%, rgba(160,120,80,.06), transparent 40%),\n    repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0,rgba(255,255,255,.012) 1px,transparent 1px,transparent 4px),\n    rgba(32,29,23,.94);\n  border: 1px solid #5c4e36;\n  border-radius: 4px;\n  line-height: 1.55;\n  box-shadow: inset 0 0 0 2px rgba(255,255,255,.03), 0 2px 8px rgba(0,0,0,.45);\n}\n\n.emo-psy-text::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  border: 1px solid rgba(160,138,95,.14);\n  border-radius: 2px;\n  pointer-events: none;\n}\n\n.emo-psy-text::after {\n  content: \"\";\n  position: absolute;\n  left: 22px;\n  right: 22px;\n  top: -1px;\n  height: 1px;\n  background: linear-gradient(90deg,transparent,rgba(155,132,85,.7),transparent);\n}\n\n.emo-psy-corner {\n  position: absolute;\n  width: 9px;\n  height: 9px;\n  z-index: 2;\n  pointer-events: none;\n}\n\n.emo-psy-corner-tl { left: 5px; top: 5px; border-left: 1px solid #9b8455; border-top: 1px solid #9b8455; }\n.emo-psy-corner-tr { right: 5px; top: 5px; border-right: 1px solid #9b8455; border-top: 1px solid #9b8455; }\n.emo-psy-corner-bl { left: 5px; bottom: 5px; border-left: 1px solid rgba(155,132,85,.45); border-bottom: 1px solid rgba(155,132,85,.45); }\n.emo-psy-corner-br { right: 5px; bottom: 5px; border-right: 1px solid rgba(155,132,85,.45); border-bottom: 1px solid rgba(155,132,85,.45); }\n\n.emo-psy-cn {\n  position: relative;\n  z-index: 3;\n  color: var(--ink);\n  font-size: 14px;\n  letter-spacing: .5px;\n  line-height: 1.6;\n  text-indent: 1em;\n  overflow-wrap: anywhere;\n}\n\n.emo-psy-dialogue[data-mood=\"高兴\"] { --mood: 214,176,88; }\n.emo-psy-dialogue[data-mood=\"不高兴\"] { --mood: 196,118,110; }\n.emo-psy-dialogue[data-mood=\"悲伤\"] { --mood: 128,158,198; }\n.emo-psy-dialogue[data-mood=\"惊讶\"] { --mood: 178,180,148; }\n.emo-psy-dialogue[data-mood=\"害羞\"] { --mood: 214,146,160; }\n.emo-psy-dialogue[data-mood=\"无语\"] { --mood: 172,158,198; }\n.emo-psy-dialogue[data-mood=\"平静\"] { --mood: 132,170,146; }\n\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-eye {\n  top: 22px;\n  width: 15px;\n  height: 8px;\n  border-radius: 15px 15px 0 0;\n  background: transparent;\n  border-top: 3px solid rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-mouth {\n  top: 41px;\n  width: 34px;\n  height: 18px;\n  border: 0;\n  border-bottom: 3px solid rgb(var(--mood));\n  border-radius: 0 0 34px 34px;\n  background: transparent;\n}\n\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-eye {\n  width: 15px;\n  height: 8px;\n  border-radius: 0 0 8px 8px;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-mouth {\n  width: 26px;\n  height: 10px;\n  border: 0;\n  border-top: 3px solid rgb(var(--mood));\n  border-radius: 26px 26px 0 0;\n}\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-eye {\n  width: 11px;\n  height: 13px;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-mouth {\n  width: 22px;\n  height: 12px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n  border-radius: 22px 22px 0 0;\n}\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-tear { opacity: 1; }\n\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-eye {\n  top: 21px;\n  width: 15px;\n  height: 15px;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-mouth {\n  top: 45px;\n  width: 12px;\n  height: 20px;\n  border: 0;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-eye {\n  width: 14px;\n  height: 14px;\n  background: transparent;\n  border: 2px solid rgb(var(--mood));\n  border-radius: 50%;\n}\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-mouth {\n  width: 12px;\n  height: 8px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n  border-radius: 12px 12px 0 0;\n}\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-blush { opacity: 1; }\n\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-eye {\n  width: 14px;\n  height: 4px;\n  border-radius: 0;\n  background: rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-mouth {\n  width: 16px;\n  height: 0;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"平静\"] .emo-psy-eye {\n  width: 11px;\n  height: 11px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n}\n\n.emo-psy-dialogue[data-mood=\"平静\"] .emo-psy-mouth {\n  top: 51px;\n  width: 18px;\n  height: 6px;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0 0 18px 18px;\n}\n\n@media (max-width:520px) {\n  .emo-psy-dialogue { gap: 9px; }\n  .emo-psy-avatar-side,\n  .emo-psy-avatar-img { width: 84px; min-width: 84px; height: 84px; }\n  .emo-psy-face { transform: scale(.82); transform-origin: center; }\n  .emo-psy-text { padding: 9px 12px 10px; }\n  .emo-psy-name-plate { padding: 0 8px; letter-spacing: 1.5px; }\n  .emo-psy-favor-bar { width: 42px; }\n  .emo-psy-cn { font-size: 13px; }\n}\n</style>",
+  dlg: "<div class=\"emo-dlg-dialogue\" data-char=\"$1\" data-mood=\"$2\">\n  <div class=\"emo-dlg-avatar-side\">\n    <div class=\"emo-dlg-avatar-img\">\n      <div class=\"emo-dlg-avatar-photo\"></div>\n      <div class=\"emo-dlg-face\">\n        <div class=\"emo-dlg-eye emo-dlg-eye-l\"></div>\n        <div class=\"emo-dlg-eye emo-dlg-eye-r\"></div>\n        <div class=\"emo-dlg-mouth\"></div>\n        <div class=\"emo-dlg-sweat\"></div>\n        <div class=\"emo-dlg-tear emo-dlg-tear-l\"></div>\n        <div class=\"emo-dlg-tear emo-dlg-tear-r\"></div>\n        <div class=\"emo-dlg-blush emo-dlg-blush-l\"></div>\n        <div class=\"emo-dlg-blush emo-dlg-blush-r\"></div>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"emo-dlg-content\">\n    <div class=\"emo-dlg-name-row\">\n      <div class=\"emo-dlg-name-plate\">$1</div>\n      <div class=\"emo-dlg-favor-plate\" data-favor=\"$3\">\n        <span class=\"emo-dlg-favor-bar\">\n          <span class=\"emo-dlg-favor-fill\" style=\"width:calc(max($3, -1 * $3) * 1%);\"></span>\n        </span>\n      </div>\n    </div>\n\n    <div class=\"emo-dlg-text\">\n      <span class=\"emo-dlg-corner emo-dlg-corner-tl\"></span>\n      <span class=\"emo-dlg-corner emo-dlg-corner-tr\"></span>\n      <span class=\"emo-dlg-corner emo-dlg-corner-bl\"></span>\n      <span class=\"emo-dlg-corner emo-dlg-corner-br\"></span>\n\n      <div class=\"emo-dlg-cn\">$4</div>\n    </div>\n  </div>\n</div>\n\n<style>\n@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap');\n\n.emo-dlg-dialogue {\n  --mood: 167,138,87;\n  --paper:#eee5d2;\n  --green:#405b49;\n  --red:#844e49;\n  --gold:#a78a57;\n  --ink:#40392d;\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n  width: fit-content;\n  max-width: 100%;\n  margin: 10px 0;\n  clear: both;\n  color: var(--ink);\n  font-family: 'Noto Serif SC', serif;\n  font-size: 14px;\n  line-height: 1.55;\n}\n\n.emo-dlg-dialogue * {\n  box-sizing: border-box;\n  font-family: inherit;\n}\n\n.emo-dlg-avatar-side {\n  flex: 0 0 104px;\n  width: 104px;\n  min-width: 104px;\n  height: 104px;\n}\n\n.emo-dlg-avatar-img {\n  position: relative;\n  width: 104px;\n  height: 104px;\n  overflow: hidden;\n  background:\n    radial-gradient(circle at 50% 36%, rgba(var(--mood),.16), transparent 58%),\n    repeating-linear-gradient(0deg,rgba(107,83,48,.02) 0,rgba(107,83,48,.02) 1px,transparent 1px,transparent 4px),\n    linear-gradient(160deg,#f6efdd 0%,#e9dfc7 55%,#dfd3b7 100%);\n  border: 1px solid #b59b6b;\n  border-radius: 10px;\n  box-shadow:\n    inset 0 0 0 3px rgba(255,255,255,.35),\n    inset 0 0 14px rgba(120,92,55,.12),\n    0 2px 5px rgba(80,65,40,.12);\n}\n\n.emo-dlg-avatar-img::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  z-index: 1;\n  border: 1px solid rgba(146,117,73,.3);\n  border-radius: 7px;\n  pointer-events: none;\n}\n\n.emo-dlg-avatar-photo {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  display: none;\n  background-size: cover;\n  background-position: center top;\n  background-repeat: no-repeat;\n  border-radius: 9px;\n}\n\n.emo-dlg-face {\n  position: relative;\n  width: 78px;\n  height: 78px;\n  margin: 13px auto 0;\n  z-index: 3;\n}\n\n.emo-dlg-eye {\n  position: absolute;\n  top: 25px;\n  width: 11px;\n  height: 11px;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-dlg-eye-l { left: 11px; }\n.emo-dlg-eye-r { right: 11px; }\n\n.emo-dlg-mouth {\n  position: absolute;\n  left: 50%;\n  top: 49px;\n  width: 25px;\n  height: 11px;\n  transform: translateX(-50%);\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0 0 25px 25px;\n}\n\n.emo-dlg-sweat {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  width: 6px;\n  height: 10px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n  opacity: 0;\n  transform: rotate(15deg);\n}\n\n.emo-dlg-tear {\n  position: absolute;\n  top: 38px;\n  width: 5px;\n  height: 12px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n  opacity: 0;\n}\n\n.emo-dlg-tear-l { left: 13px; }\n.emo-dlg-tear-r { right: 13px; }\n\n.emo-dlg-blush {\n  position: absolute;\n  top: 39px;\n  width: 14px;\n  height: 8px;\n  border-radius: 50%;\n  background: rgba(var(--mood),.55);\n  opacity: 0;\n}\n\n.emo-dlg-blush-l { left: 4px; }\n.emo-dlg-blush-r { right: 4px; }\n\n.emo-dlg-content {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: flex-start;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.emo-dlg-name-row {\n  display: inline-flex;\n  align-items: stretch;\n  gap: 6px;\n  max-width: 100%;\n  margin-bottom: 5px;\n}\n\n.emo-dlg-name-plate {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  min-height: 27px;\n  padding: 0 9px;\n  color: #f1e7d2;\n  background: linear-gradient(90deg,#30483a,#50674f 55%,#354c3d);\n  border: 1px solid #8f805c;\n  border-radius: 3px;\n  font-size: 13px;\n  font-weight: 700;\n  letter-spacing: 2px;\n  line-height: 1;\n  box-shadow: inset 0 1px rgba(255,255,255,.13), 0 1px 3px rgba(80,65,40,.14);\n}\n\n.emo-dlg-name-plate::before,\n.emo-dlg-name-plate::after {\n  content: \"❖\";\n  font-size: 9px;\n  color: #e2c58e;\n  text-shadow: 0 0 4px rgba(226,197,142,.5);\n}\n\n.emo-dlg-name-plate::before { margin-right: 6px; }\n.emo-dlg-name-plate::after { margin-left: 6px; }\n\n.emo-dlg-favor-plate {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 27px;\n  padding: 0 8px;\n  background: linear-gradient(180deg,#f0e8d5,#e6dcc4);\n  border: 1px solid #c2ad83;\n  border-radius: 3px;\n  box-shadow: inset 0 1px rgba(255,255,255,.5), 0 1px 3px rgba(80,65,40,.1);\n  white-space: nowrap;\n}\n\n.emo-dlg-favor-plate[data-favor=\"0\"] { display: none; }\n\n.emo-dlg-favor-bar {\n  position: relative;\n  display: inline-block;\n  width: 53px;\n  height: 7px;\n  overflow: hidden;\n  background: #d8ceb8;\n  border: 1px solid #bdae8d;\n  border-radius: 2px;\n  box-shadow: inset 0 1px 2px rgba(71,57,34,.18);\n}\n\n.emo-dlg-favor-fill {\n  display: block;\n  height: 100%;\n  border-radius: 1px;\n  background: linear-gradient(90deg,#879477,#405b49);\n  box-shadow: inset 0 1px rgba(255,255,255,.35);\n}\n\n.emo-dlg-favor-plate[data-favor^=\"-\"] .emo-dlg-favor-bar {\n  display: flex;\n  flex-direction: row-reverse;\n}\n\n.emo-dlg-favor-plate[data-favor^=\"-\"] .emo-dlg-favor-fill {\n  background: linear-gradient(90deg,#844e49,#b07b70);\n  box-shadow: inset 0 1px rgba(255,255,255,.3);\n}\n\n.emo-dlg-text {\n  position: relative;\n  display: inline-block;\n  min-width: 70px;\n  max-width: 100%;\n  padding: 11px 16px 12px;\n  color: var(--ink);\n  background:\n    radial-gradient(circle at 6% 0%, rgba(171,140,92,.1), transparent 38%),\n    radial-gradient(circle at 100% 100%, rgba(147,106,71,.1), transparent 40%),\n    repeating-linear-gradient(0deg,rgba(107,83,48,.018) 0,rgba(107,83,48,.018) 1px,transparent 1px,transparent 4px),\n    rgba(249,244,231,.92);\n  border: 1px solid #c2ad83;\n  border-radius: 4px;\n  line-height: 1.55;\n  box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 1px 4px rgba(83,66,42,.1);\n}\n\n.emo-dlg-text::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  border: 1px solid rgba(146,117,73,.18);\n  border-radius: 2px;\n  pointer-events: none;\n}\n\n.emo-dlg-text::after {\n  content: \"\";\n  position: absolute;\n  left: 22px;\n  right: 22px;\n  top: -1px;\n  height: 1px;\n  background: linear-gradient(90deg,transparent,rgba(167,138,87,.9),transparent);\n}\n\n.emo-dlg-corner {\n  position: absolute;\n  width: 9px;\n  height: 9px;\n  z-index: 2;\n  pointer-events: none;\n}\n\n.emo-dlg-corner-tl { left: 5px; top: 5px; border-left: 1px solid #a58a59; border-top: 1px solid #a58a59; }\n.emo-dlg-corner-tr { right: 5px; top: 5px; border-right: 1px solid #a58a59; border-top: 1px solid #a58a59; }\n.emo-dlg-corner-bl { left: 5px; bottom: 5px; border-left: 1px solid rgba(165,138,89,.55); border-bottom: 1px solid rgba(165,138,89,.55); }\n.emo-dlg-corner-br { right: 5px; bottom: 5px; border-right: 1px solid rgba(165,138,89,.55); border-bottom: 1px solid rgba(165,138,89,.55); }\n\n.emo-dlg-cn {\n  position: relative;\n  z-index: 3;\n  color: #40392d;\n  font-size: 14px;\n  letter-spacing: .5px;\n  line-height: 1.6;\n  text-indent: 1em;\n  overflow-wrap: anywhere;\n}\n\n.emo-dlg-dialogue[data-mood=\"高兴\"] { --mood: 176,138,60; }\n.emo-dlg-dialogue[data-mood=\"不高兴\"] { --mood: 132,78,73; }\n.emo-dlg-dialogue[data-mood=\"悲伤\"] { --mood: 84,110,140; }\n.emo-dlg-dialogue[data-mood=\"惊讶\"] { --mood: 122,124,104; }\n.emo-dlg-dialogue[data-mood=\"害羞\"] { --mood: 168,104,120; }\n.emo-dlg-dialogue[data-mood=\"无语\"] { --mood: 122,110,140; }\n.emo-dlg-dialogue[data-mood=\"平静\"] { --mood: 64,91,73; }\n\n.emo-dlg-dialogue[data-mood=\"高兴\"] .emo-dlg-eye {\n  top: 22px;\n  width: 15px;\n  height: 8px;\n  border-radius: 15px 15px 0 0;\n  background: transparent;\n  border-top: 3px solid rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"高兴\"] .emo-dlg-mouth {\n  top: 41px;\n  width: 34px;\n  height: 18px;\n  border: 0;\n  border-bottom: 3px solid rgb(var(--mood));\n  border-radius: 0 0 34px 34px;\n  background: transparent;\n}\n\n.emo-dlg-dialogue[data-mood=\"不高兴\"] .emo-dlg-eye {\n  width: 15px;\n  height: 8px;\n  border-radius: 0 0 8px 8px;\n  background: rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"不高兴\"] .emo-dlg-mouth {\n  width: 26px;\n  height: 10px;\n  border: 0;\n  border-top: 3px solid rgb(var(--mood));\n  border-radius: 26px 26px 0 0;\n}\n\n.emo-dlg-dialogue[data-mood=\"悲伤\"] .emo-dlg-eye {\n  width: 11px;\n  height: 13px;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"悲伤\"] .emo-dlg-mouth {\n  width: 22px;\n  height: 12px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n  border-radius: 22px 22px 0 0;\n}\n\n.emo-dlg-dialogue[data-mood=\"悲伤\"] .emo-dlg-tear { opacity: 1; }\n\n.emo-dlg-dialogue[data-mood=\"惊讶\"] .emo-dlg-eye {\n  top: 21px;\n  width: 15px;\n  height: 15px;\n  background: rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"惊讶\"] .emo-dlg-mouth {\n  top: 45px;\n  width: 12px;\n  height: 20px;\n  border: 0;\n  border-radius: 50%;\n  background: rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"害羞\"] .emo-dlg-eye {\n  width: 14px;\n  height: 14px;\n  background: transparent;\n  border: 2px solid rgb(var(--mood));\n  border-radius: 50%;\n}\n\n.emo-dlg-dialogue[data-mood=\"害羞\"] .emo-dlg-mouth {\n  width: 12px;\n  height: 8px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n  border-radius: 12px 12px 0 0;\n}\n\n.emo-dlg-dialogue[data-mood=\"害羞\"] .emo-dlg-blush { opacity: 1; }\n\n.emo-dlg-dialogue[data-mood=\"无语\"] .emo-dlg-eye {\n  width: 14px;\n  height: 4px;\n  border-radius: 0;\n  background: rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"无语\"] .emo-dlg-mouth {\n  width: 16px;\n  height: 0;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n}\n\n.emo-dlg-dialogue[data-mood=\"平静\"] .emo-dlg-eye {\n  width: 11px;\n  height: 11px;\n  background: rgb(var(--mood));\n  border-radius: 50%;\n}\n\n.emo-dlg-dialogue[data-mood=\"平静\"] .emo-dlg-mouth {\n  top: 51px;\n  width: 18px;\n  height: 6px;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0 0 18px 18px;\n}\n\n@media (max-width:520px) {\n  .emo-dlg-dialogue { gap: 9px; }\n  .emo-dlg-avatar-side,\n  .emo-dlg-avatar-img { width: 84px; min-width: 84px; height: 84px; }\n  .emo-dlg-face { transform: scale(.82); transform-origin: center; }\n  .emo-dlg-text { padding: 9px 12px 10px; }\n  .emo-dlg-name-plate { padding: 0 8px; letter-spacing: 1.5px; }\n  .emo-dlg-favor-bar { width: 42px; }\n  .emo-dlg-cn { font-size: 13px; }\n}\n</style>",
+};
+
+/* 内置像素暗黑样式（来源：🍟像薯对话框-心理） */
+const DLG_PIXEL_SKIN = {
+  label: '像素暗黑（像薯）',
+  psy: {
+    find: "/([^*：【】\\n]+) *【([^】\\n]+)】 *（(-?\\d+(?:\\.\\d+)?)） *： *\\*([^*\\n]+)\\*(?: *（([^）\\n]+)）)?/g",
+    replace: "<div class=\"emo-psy-dialogue\" data-char=\"$1\" data-mood=\"$2\">\n  <div class=\"emo-psy-avatar-side\">\n    <div class=\"emo-psy-avatar-img\">\n      <div class=\"emo-psy-avatar-photo\"></div>\n      <div class=\"emo-psy-face\">\n        <div class=\"emo-psy-eye emo-psy-eye-l\"></div>\n        <div class=\"emo-psy-eye emo-psy-eye-r\"></div>\n        <div class=\"emo-psy-mouth\"></div>\n        <div class=\"emo-psy-sweat\"></div>\n        <div class=\"emo-psy-tear emo-psy-tear-l\"></div>\n        <div class=\"emo-psy-tear emo-psy-tear-r\"></div>\n        <div class=\"emo-psy-blush emo-psy-blush-l\"></div>\n        <div class=\"emo-psy-blush emo-psy-blush-r\"></div>\n      </div>\n    </div>\n  </div>\n\n  <div class=\"emo-psy-content\">\n    <div class=\"emo-psy-name-row\">\n      <div class=\"emo-psy-name-plate\">$1</div>\n      <div class=\"emo-psy-favor-plate\" data-favor=\"$3\">\n        <span class=\"emo-psy-favor-bar\">\n          <span class=\"emo-psy-favor-fill\" style=\"width:calc(max($3, -1 * $3) * 1%);\"></span>\n        </span>\n      </div>\n    </div>\n\n    <div class=\"emo-psy-text\">\n      <span class=\"emo-psy-corner emo-psy-corner-tl\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-tr\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-bl\"></span>\n      <span class=\"emo-psy-corner emo-psy-corner-br\"></span>\n\n      <div class=\"emo-psy-cn\">$4</div>\n      <div class=\"emo-psy-cn emo-psy-trans\">$5</div>\n    </div>\n  </div>\n</div>\n\n<style>\n@font-face {\n  font-family: \"FusionPixelJP\";\n  src: url(\"https://fontpixel.com/downloads/fusion-pixel-monospaced-ja-12px-square.woff2\") format(\"woff2\");\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n}\n\n@font-face {\n  font-family: \"FusionPixelZH\";\n  src: url(\"https://fontpixel.com/downloads/fusion-pixel-monospaced-zh-Hans-12px-square.woff2\") format(\"woff2\");\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n}\n\n/* 01. 全局设置（暗黑心理独白版） */\n.emo-psy-dialogue {\n  --mood: 138,184,166;\n  --theme-accent: var(--SmartThemeQuoteColor, #65b9a7);\n  display: flex;\n  align-items: flex-start;\n  gap: 13px;\n  width: fit-content;\n  max-width: 100%;\n  margin: 10px 0;\n  clear: both;\n  font-family: \"FusionPixelJP\", \"FusionPixelZH\", monospace;\n  font-size: 16px;\n  font-weight: 400;\n  font-synthesis: none;\n  color: #e2e4dc;\n}\n\n.emo-psy-dialogue * {\n  box-sizing: border-box;\n  font-synthesis: none;\n}\n\n/* 02. 头像区域（暗色底板） */\n.emo-psy-avatar-side {\n  flex: 0 0 104px;\n  width: 104px;\n  min-width: 104px;\n  height: 104px;\n}\n\n.emo-psy-avatar-img {\n  position: relative;\n  width: 104px;\n  height: 104px;\n  overflow: hidden;\n  background: #242726;\n  border: 3px solid color-mix(in srgb, var(--theme-accent) 78%, #1a1c1b);\n  border-radius: 0;\n  box-shadow:\n    2px 2px 0 #121413,\n    inset 0 0 0 2px #363b39;\n}\n\n.emo-psy-avatar-photo {\n  position: absolute;\n  inset: 0;\n  z-index: 2;\n  display: none;\n  background-size: cover;\n  background-position: center top;\n  background-repeat: no-repeat;\n  border-radius: 0;\n}\n\n/* 03. 可爱像素表情基础结构（适配深色背景） */\n.emo-psy-face {\n  position: relative;\n  width: 78px;\n  height: 78px;\n  margin: 13px auto 0;\n  z-index: 3;\n  transform: translateY(1px);\n}\n\n.emo-psy-eye {\n  position: absolute;\n  top: 24px;\n  width: 9px;\n  height: 10px;\n  background: rgb(var(--mood));\n  border: 0;\n  border-radius: 0;\n  box-shadow: 2px 2px 0 rgba(0,0,0,.45);\n}\n\n.emo-psy-eye::after {\n  content: \"\";\n  position: absolute;\n  top: 1px;\n  left: 1px;\n  width: 3px;\n  height: 3px;\n  background: #ffffff;\n  display: block;\n}\n\n.emo-psy-eye-l { left: 12px; }\n.emo-psy-eye-r { right: 12px; }\n\n.emo-psy-mouth {\n  position: absolute;\n  left: 50%;\n  top: 47px;\n  width: 11px;\n  height: 7px;\n  transform: translateX(-50%);\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n  border-radius: 0;\n  background: transparent;\n  box-shadow: none;\n}\n\n.emo-psy-sweat {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  width: 5px;\n  height: 8px;\n  background: #96d4f2;\n  border-radius: 0;\n  transform: rotate(15deg);\n  box-shadow: 2px 2px 0 #4f85a6;\n  opacity: 0;\n}\n\n.emo-psy-tear {\n  position: absolute;\n  top: 38px;\n  width: 5px;\n  height: 8px;\n  background: #96d4f2;\n  border-radius: 0;\n  box-shadow: 2px 2px 0 #4f85a6;\n  opacity: 0;\n}\n\n.emo-psy-tear-l { left: 13px; }\n.emo-psy-tear-r { right: 13px; }\n\n.emo-psy-blush {\n  position: absolute;\n  top: 39px;\n  width: 10px;\n  height: 5px;\n  background: #eb98a5;\n  opacity: 0;\n  border-radius: 0;\n  filter: none;\n  box-shadow: 2px 1px 0 rgba(0,0,0,.35);\n}\n\n.emo-psy-blush-l { left: 3px; }\n.emo-psy-blush-r { right: 3px; }\n\n/* 04. 内容与名称行布局 */\n.emo-psy-content {\n  display: inline-flex;\n  flex-direction: column;\n  align-items: flex-start;\n  min-width: 0;\n  max-width: 100%;\n}\n\n.emo-psy-name-row {\n  display: inline-flex;\n  align-items: stretch;\n  gap: 7px;\n  max-width: 100%;\n  margin-bottom: 5px;\n}\n\n/* 05. 人物名称标签（暗底高亮边框，区分心理状态） */\n.emo-psy-name-plate {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  min-height: 29px;\n  padding: 0 8px;\n  background: color-mix(in srgb, var(--theme-accent) 24%, #1e2120);\n  border: 2px solid color-mix(in srgb, var(--theme-accent) 78%, #1a1c1b);\n  border-radius: 0;\n  color: color-mix(in srgb, var(--theme-accent) 45%, #ffffff) !important;\n  -webkit-text-stroke: 0;\n  font-family: \"FusionPixelZH\", \"FusionPixelJP\", monospace;\n  font-size: 16px;\n  font-weight: 400;\n  letter-spacing: 1px;\n  line-height: 1;\n  text-shadow: none !important;\n  box-shadow:\n    2px 2px 0 #121413,\n    inset 1px 1px 0 rgba(255,255,255,.08);\n}\n\n.emo-psy-name-plate::before,\n.emo-psy-name-plate::after {\n  content: \"◇\";\n  font-size: 10px;\n  color: var(--theme-accent);\n  -webkit-text-stroke: 0;\n  text-shadow: none !important;\n}\n\n.emo-psy-name-plate::before { margin-right: 6px; }\n.emo-psy-name-plate::after { margin-left: 6px; }\n\n/* 06. 好感度容器与进度条 */\n.emo-psy-favor-plate {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 29px;\n  padding: 0 9px;\n  background: #242726;\n  border: 2px solid #495450;\n  border-radius: 0;\n  box-shadow: 2px 2px 0 #121413;\n  white-space: nowrap;\n}\n\n.emo-psy-favor-plate[data-favor=\"0\"] { display: none; }\n\n.emo-psy-favor-bar {\n  position: relative;\n  display: inline-block;\n  width: 53px;\n  height: 8px;\n  overflow: hidden;\n  background: #171918;\n  border: 1px solid #495450;\n  border-radius: 0;\n}\n\n.emo-psy-favor-fill {\n  display: block;\n  height: 100%;\n  border-radius: 0;\n  background: repeating-linear-gradient(\n    90deg,\n    var(--theme-accent) 0px,\n    var(--theme-accent) 4px,\n    color-mix(in srgb, var(--theme-accent) 68%, #171918) 4px,\n    color-mix(in srgb, var(--theme-accent) 68%, #171918) 6px\n  );\n}\n\n.emo-psy-favor-plate[data-favor^=\"-\"] .emo-psy-favor-bar {\n  display: flex;\n  flex-direction: row-reverse;\n}\n\n.emo-psy-favor-plate[data-favor^=\"-\"] .emo-psy-favor-fill {\n  background: repeating-linear-gradient(\n    90deg,\n    #df8b83 0px,\n    #df8b83 4px,\n    #a85652 4px,\n    #a85652 6px\n  );\n}\n\n/* 07. 暗色对话窗口与四角装饰 */\n.emo-psy-text {\n  position: relative;\n  display: inline-block;\n  min-width: 70px;\n  max-width: 100%;\n  padding: 12px 18px 13px;\n  background: #222524;\n  border: 2px solid color-mix(in srgb, var(--theme-accent) 75%, #1a1c1b);\n  border-radius: 0;\n  color: #e2e4dc;\n  line-height: 1.65;\n  box-shadow:\n    2px 2px 0 #121413,\n    inset 0 0 0 2px #2f3432;\n}\n\n.emo-psy-text::before {\n  content: \"\";\n  position: absolute;\n  inset: 4px;\n  border: 1px solid rgba(255,255,255,.07);\n  border-radius: 0;\n  pointer-events: none;\n}\n\n.emo-psy-text::after {\n  content: \"\";\n  position: absolute;\n  left: 24px;\n  right: 24px;\n  top: 0;\n  height: 2px;\n  background: color-mix(in srgb, var(--theme-accent) 80%, #1a1c1b);\n}\n\n.emo-psy-corner {\n  position: absolute;\n  width: 7px;\n  height: 7px;\n  z-index: 2;\n  pointer-events: none;\n}\n\n.emo-psy-corner-tl { left: 3px; top: 3px; border-left: 2px solid var(--theme-accent); border-top: 2px solid var(--theme-accent); }\n.emo-psy-corner-tr { right: 3px; top: 3px; border-right: 2px solid var(--theme-accent); border-top: 2px solid var(--theme-accent); }\n.emo-psy-corner-bl { left: 3px; bottom: 3px; border-left: 2px solid color-mix(in srgb, var(--theme-accent) 50%, #3a403e); border-bottom: 2px solid color-mix(in srgb, var(--theme-accent) 50%, #3a403e); }\n.emo-psy-corner-br { right: 3px; bottom: 3px; border-right: 2px solid color-mix(in srgb, var(--theme-accent) 50%, #3a403e); border-bottom: 2px solid color-mix(in srgb, var(--theme-accent) 50%, #3a403e); }\n\n/* 08. 原文与翻译 */\n.emo-psy-cn {\n  position: relative;\n  z-index: 3;\n  font-family: \"FusionPixelJP\", \"FusionPixelZH\", monospace;\n  color: #e2e4dc;\n  font-size: 16px;\n  font-weight: 400;\n  letter-spacing: 0;\n  line-height: 1.65;\n  text-indent: 1em;\n  text-shadow: none;\n}\n\n.emo-psy-trans {\n  font-family: \"FusionPixelZH\", \"FusionPixelJP\", monospace;\n  margin-top: 5px;\n  padding-top: 5px;\n  border-top: 1px dashed #424a47;\n  font-size: 14px;\n  font-weight: 400;\n  letter-spacing: 0;\n  line-height: 1.6;\n  text-indent: 1em;\n  opacity: 1;\n  color: #94a39c;\n}\n\n/* 09. 七种情绪配色（适配深色背景的高明度版） */\n.emo-psy-dialogue[data-mood=\"高兴\"] { --mood: 224,188,104; }\n.emo-psy-dialogue[data-mood=\"不高兴\"] { --mood: 214,126,118; }\n.emo-psy-dialogue[data-mood=\"悲伤\"] { --mood: 136,174,214; }\n.emo-psy-dialogue[data-mood=\"惊讶\"] { --mood: 184,198,196; }\n.emo-psy-dialogue[data-mood=\"害羞\"] { --mood: 228,158,170; }\n.emo-psy-dialogue[data-mood=\"无语\"] { --mood: 182,168,208; }\n.emo-psy-dialogue[data-mood=\"平静\"] { --mood: 138,184,166; }\n\n/* 10. 情绪表情变化 */\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-eye {\n  top: 27px;\n  width: 12px;\n  height: 5px;\n  background: transparent;\n  border: 0;\n  border-bottom: 3px solid rgb(var(--mood));\n  box-shadow: none;\n}\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-eye::after { display: none; }\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-mouth {\n  top: 43px;\n  width: 15px;\n  height: 9px;\n  border-bottom: 3px solid rgb(var(--mood));\n  box-shadow:\n    -3px -2px 0 -1px rgb(var(--mood)),\n    3px -2px 0 -1px rgb(var(--mood));\n}\n.emo-psy-dialogue[data-mood=\"高兴\"] .emo-psy-blush { opacity: .75; }\n\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-eye {\n  top: 26px;\n  width: 10px;\n  height: 8px;\n  background: rgb(var(--mood));\n  box-shadow: none;\n}\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-eye::before {\n  content: \"\";\n  position: absolute;\n  top: -3px;\n  left: -1px;\n  width: 12px;\n  height: 2px;\n  background: rgb(var(--mood));\n}\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-mouth {\n  top: 50px;\n  width: 10px;\n  height: 5px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n}\n.emo-psy-dialogue[data-mood=\"不高兴\"] .emo-psy-blush { opacity: .4; }\n\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-eye {\n  top: 22px;\n  width: 11px;\n  height: 14px;\n  background: rgb(var(--mood));\n  box-shadow: 2px 2px 0 rgba(0,0,0,.4);\n}\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-eye::after {\n  width: 4px;\n  height: 4px;\n  background: #fff;\n}\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-mouth {\n  top: 49px;\n  width: 11px;\n  height: 6px;\n  border: 0;\n  border-top: 2px solid rgb(var(--mood));\n}\n.emo-psy-dialogue[data-mood=\"悲伤\"] .emo-psy-tear { opacity: 1; top: 39px; }\n\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-eye {\n  top: 20px;\n  width: 13px;\n  height: 15px;\n  background: rgb(var(--mood));\n  box-shadow: 2px 2px 0 rgba(0,0,0,.4);\n}\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-eye::after {\n  width: 4px;\n  height: 4px;\n}\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-mouth {\n  top: 44px;\n  width: 9px;\n  height: 11px;\n  border: 2px solid rgb(var(--mood));\n  background: transparent;\n}\n.emo-psy-dialogue[data-mood=\"惊讶\"] .emo-psy-sweat { opacity: 1; }\n\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-eye {\n  top: 25px;\n  width: 9px;\n  height: 9px;\n  background: rgb(var(--mood));\n  box-shadow: none;\n}\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-eye::after { display: none; }\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-mouth {\n  top: 47px;\n  width: 9px;\n  height: 6px;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n}\n.emo-psy-dialogue[data-mood=\"害羞\"] .emo-psy-blush {\n  opacity: 1;\n  width: 11px;\n  height: 6px;\n}\n\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-eye {\n  top: 28px;\n  width: 12px;\n  height: 5px;\n  background: rgb(var(--mood));\n  box-shadow: none;\n}\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-eye::after { display: none; }\n.emo-psy-dialogue[data-mood=\"无语\"] .emo-psy-mouth {\n  top: 48px;\n  width: 13px;\n  height: 0;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n}\n\n.emo-psy-dialogue[data-mood=\"平静\"] .emo-psy-eye {\n  top: 25px;\n  width: 8px;\n  height: 9px;\n  background: rgb(var(--mood));\n  box-shadow: 2px 2px 0 rgba(0,0,0,.4);\n}\n.emo-psy-dialogue[data-mood=\"平静\"] .emo-psy-mouth {\n  top: 46px;\n  width: 13px;\n  height: 7px;\n  border: 0;\n  border-bottom: 2px solid rgb(var(--mood));\n}\n\n/* 11. 手机端布局重构 */\n@media screen and (max-width: 520px) {\n  .emo-psy-dialogue {\n    display: grid !important;\n    grid-template-columns: 64px minmax(0, 1fr);\n    grid-template-areas:\n      \"avatar name\"\n      \"text text\";\n    width: 100% !important;\n    max-width: 100% !important;\n    min-width: 0;\n    gap: 9px 10px;\n    align-items: center;\n  }\n\n  .emo-psy-avatar-side {\n    grid-area: avatar;\n    width: 64px !important;\n    min-width: 64px !important;\n    height: 64px !important;\n  }\n\n  .emo-psy-avatar-img {\n    position: relative !important;\n    overflow: hidden;\n    width: 64px !important;\n    height: 64px !important;\n  }\n\n  .emo-psy-face {\n    position: absolute !important;\n    left: 50% !important;\n    top: 50% !important;\n    width: 78px !important;\n    height: 78px !important;\n    margin: 0 !important;\n    transform: translate(-50%, -50%) scale(.72) !important;\n    transform-origin: center center !important;\n    z-index: 3;\n  }\n\n  .emo-psy-content {\n    display: contents !important;\n  }\n\n  .emo-psy-name-row {\n    grid-area: name;\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    min-width: 0;\n    max-width: 100%;\n    gap: 6px;\n    margin: 0 !important;\n  }\n\n  .emo-psy-name-plate {\n    min-height: 27px;\n    max-width: 100%;\n    padding: 0 6px;\n    font-size: 14px;\n  }\n\n  .emo-psy-favor-plate {\n    min-height: 27px;\n    padding: 0 6px;\n  }\n\n  .emo-psy-favor-bar {\n    width: 38px;\n  }\n\n  .emo-psy-text {\n    grid-area: text;\n    display: block !important;\n    width: 100% !important;\n    min-width: 0 !important;\n    max-width: 100% !important;\n    padding: 12px 14px 13px;\n    overflow-wrap: break-word;\n    word-break: normal;\n  }\n\n  .emo-psy-cn {\n    width: 100%;\n    max-width: 100%;\n    font-size: 15px;\n    line-height: 1.7;\n    overflow-wrap: anywhere;\n    word-break: normal;\n  }\n\n  .emo-psy-trans {\n    width: 100%;\n    max-width: 100%;\n    font-size: 13px;\n    line-height: 1.65;\n  }\n}\n\n@media screen and (max-width: 360px) {\n  .emo-psy-dialogue {\n    grid-template-columns: 56px minmax(0, 1fr);\n    gap: 8px;\n  }\n\n  .emo-psy-avatar-side,\n  .emo-psy-avatar-img {\n    width: 56px !important;\n    min-width: 56px !important;\n    height: 56px !important;\n  }\n\n  .emo-psy-face {\n    transform: translate(-50%, -50%) scale(.64) !important;\n  }\n\n  .emo-psy-text {\n    padding: 10px 11px;\n  }\n}\n</style>",
+  },
+};
+
+/* 内置振假名（来源：振假名） */
+const RUBY_DEF = {
+  find: "/([\\u4e00-\\u9fff々〆ヵヶ]+)\\[([ぁ-ゖァ-ヺー]+)\\]/g",
+  replace: "<ruby>$1<rt>$2</rt></ruby>",
+};
+
 /* ================= 02-dialogue.js ================= */
-/* ================= 补丁 1：对话框布局（在正则 replaceString 里追加 CSS 覆盖，不改原 HTML 结构） ================= */
+/* ================= 补丁 1：对话框样式（内置样式包，接管原正则的 findRegex / replaceString） ================= */
 const DLG_MARK = '/*ST-ELDRAN-PATCH-DIALOGUE*/';
-const LS_DLG_BACKUP = 'st-eldran-patch:dialogue-backup:v2';
+const DLG_PIXEL_MARK = '/*ST-ELDRAN-PATCH-PIXEL*/';
+const LS_DLG_BACKUP = 'st-eldran-patch:dialogue-backup:v3';
+const LS_DLG_BACKUP_V2 = 'st-eldran-patch:dialogue-backup:v2';
 const LS_DLG_BACKUP_V1 = 'st-eldran-patch:dialogue-backup:v1';
 const DLG_DEFS = [
   { name: '对话框·心理', p: 'psy' },
@@ -296,6 +331,12 @@ function dlgFontSize() {
   const n = parseInt(String(settings.dialogueFont || '14'), 10);
   if (!isFinite(n)) return 14;
   return Math.max(11, Math.min(22, n));
+}
+
+function dlgSkinOf(p) {
+  const v = p === 'psy' ? settings.psySkin : settings.dlgSkin;
+  if (v === 'pixel' && DLG_PIXEL_SKIN[p]) return 'pixel';
+  return 'classic';
 }
 
 function dlgOverrideCss(p, fs) {
@@ -322,6 +363,19 @@ function dlgOverrideCss(p, fs) {
     '  ' + c + '-favor-bar { width: 56px; height: 7px; }\n' +
     '  ' + c + '-text { padding: 10px 12px 11px; }\n' +
     '}\n';
+}
+
+function pixelSkinCss(p, fs) {
+  const c = '.emo-' + p;
+  const trans = Math.max(11, fs - 3);
+  return '\n' + DLG_PIXEL_MARK + '\n' +
+    '/* 补丁：像素样式配套（字号跟随设置、空附注隐藏、振假名 ruby 样式） */\n' +
+    c + '-dialogue { font-size: ' + fs + 'px; }\n' +
+    c + '-cn { font-size: ' + fs + 'px; }\n' +
+    c + '-trans { font-size: ' + trans + 'px; }\n' +
+    c + '-trans:empty { display: none; }\n' +
+    c + '-text ruby { ruby-position: over; }\n' +
+    c + '-text rt { font-size: .58em; line-height: 1.1; letter-spacing: 0; color: #9fb0a8; }\n';
 }
 
 /* 原卡自带的对话框 HTML 结构（v0.6.0/v0.6.1 曾误删掉 .emo-*-content 包裹层，这里用于兜底还原） */
@@ -367,6 +421,7 @@ function dlgOriginalMarkup(p) {
 function stripDlgOverride(text) {
   let s = String(text || '');
   let i = s.indexOf(DLG_MARK);
+  if (i < 0) i = s.indexOf(DLG_PIXEL_MARK);
   if (i < 0) return s;
   if (i > 0 && s.charAt(i - 1) === '\n') i -= 1;
   const end = s.indexOf('</style>', i);
@@ -395,17 +450,52 @@ function buildPatchedDlg(original, p) {
   return orig.slice(0, endIdx) + override + orig.slice(endIdx);
 }
 
+function buildPixelDlg(p) {
+  const def = DLG_PIXEL_SKIN[p];
+  if (!def || !def.replace) return '';
+  const tpl = String(def.replace);
+  const endIdx = tpl.lastIndexOf('</style>');
+  if (endIdx < 0) return tpl;
+  return tpl.slice(0, endIdx) + pixelSkinCss(p, dlgFontSize()) + tpl.slice(endIdx);
+}
+
+/* 内置样式对应的 findRegex（classic 用原卡备份） */
+function dlgSkinFind(p, skinId, origFind) {
+  if (skinId === 'pixel' && DLG_PIXEL_SKIN[p]) return DLG_PIXEL_SKIN[p].find;
+  return origFind || DLG_ORIG_FIND[p];
+}
+
+/* ---- 原始正则备份（v3：同时保存 findRegex 与 replaceString） ---- */
 function readDlgBackup() {
   try {
     const raw = hostWin.localStorage.getItem(LS_DLG_BACKUP);
     const o = raw ? JSON.parse(raw) : null;
-    if (o && typeof o === 'object') return o;
+    if (o && typeof o === 'object' && o.psy && typeof o.psy.replace === 'string') {
+      const out = {};
+      DLG_DEFS.forEach((d) => {
+        const e = o[d.p] || {};
+        out[d.p] = {
+          find: typeof e.find === 'string' && e.find ? e.find : DLG_ORIG_FIND[d.p],
+          replace: normalizeDlgOriginal(e.replace, d.p),
+        };
+      });
+      return out;
+    }
   } catch (e) {}
-  try {
-    const raw1 = hostWin.localStorage.getItem(LS_DLG_BACKUP_V1);
-    const o1 = raw1 ? JSON.parse(raw1) : null;
-    if (o1 && typeof o1 === 'object') return o1;
-  } catch (e) {}
+  for (const key of [LS_DLG_BACKUP_V2, LS_DLG_BACKUP_V1]) {
+    try {
+      const raw = hostWin.localStorage.getItem(key);
+      const o = raw ? JSON.parse(raw) : null;
+      if (o && typeof o === 'object' && typeof o.psy === 'string') {
+        const out = {};
+        DLG_DEFS.forEach((d) => {
+          const rep = typeof o[d.p] === 'string' ? normalizeDlgOriginal(o[d.p], d.p) : DLG_CLASSIC_FALLBACK[d.p];
+          out[d.p] = { find: DLG_ORIG_FIND[d.p], replace: rep };
+        });
+        return out;
+      }
+    } catch (e) {}
+  }
   return null;
 }
 
@@ -414,6 +504,11 @@ function writeDlgBackup(b) {
     if (b) hostWin.localStorage.setItem(LS_DLG_BACKUP, JSON.stringify(b));
     else hostWin.localStorage.removeItem(LS_DLG_BACKUP);
   } catch (e) {}
+}
+
+function isDlgPatchedText(text) {
+  const s = String(text || '');
+  return s.indexOf(DLG_MARK) >= 0 || s.indexOf(DLG_PIXEL_MARK) >= 0;
 }
 
 let dlgRetry = 0;
@@ -435,53 +530,57 @@ async function applyDialogue() {
     try {
       const list = getCharRegexes();
       let backup = readDlgBackup();
-      if (settings.dialogue) {
-        const patch = {};
-        let need = false;
-        DLG_DEFS.forEach((d) => {
-          const r = list.find((x) => x && x.script_name === d.name);
-          if (!r) return;
-          let orig = backup && typeof backup[d.p] === 'string' ? normalizeDlgOriginal(backup[d.p], d.p) : '';
-          if (!orig) {
-            orig = normalizeDlgOriginal(r.replace_string || '', d.p);
-            if (!backup) backup = {};
-            backup[d.p] = orig;
-          } else if (backup && backup[d.p] !== orig) {
-            backup[d.p] = orig;
+      if (!backup) backup = {};
+      let backupDirty = false;
+      const patch = {};
+      let need = false;
+      DLG_DEFS.forEach((d) => {
+        const r = list.find((x) => x && x.script_name === d.name);
+        if (!r) return;
+        const curFind = String(r.find_regex || '');
+        const curRep = String(r.replace_string || '');
+        let entry = backup[d.p];
+        if (!entry || typeof entry.replace !== 'string' || !entry.replace) {
+          let origRep;
+          if (isDlgPatchedText(curRep)) {
+            // 当前已是补丁写入的样式且本地无备份：用内置原卡模板兜底
+            origRep = DLG_CLASSIC_FALLBACK[d.p];
+          } else {
+            origRep = normalizeDlgOriginal(curRep, d.p) || DLG_CLASSIC_FALLBACK[d.p];
           }
-          const built = buildPatchedDlg(orig, d.p);
-          if (!built) return;
-          if (String(r.replace_string || '') !== built) {
-            patch[d.name] = built;
+          const origFind = (curFind && curFind !== (DLG_PIXEL_SKIN[d.p] && DLG_PIXEL_SKIN[d.p].find)) ? curFind : DLG_ORIG_FIND[d.p];
+          entry = { find: origFind || DLG_ORIG_FIND[d.p], replace: origRep };
+          backup[d.p] = entry;
+          backupDirty = true;
+        }
+        if (settings.dialogue) {
+          const skinId = dlgSkinOf(d.p);
+          const builtRep = skinId === 'pixel' ? buildPixelDlg(d.p) : buildPatchedDlg(entry.replace, d.p);
+          const builtFind = dlgSkinFind(d.p, skinId, entry.find);
+          if (!builtRep) return;
+          if (curRep !== builtRep || curFind !== builtFind) {
+            patch[d.name] = { find_regex: builtFind, replace_string: builtRep };
             need = true;
           }
-        });
-        if (backup) writeDlgBackup(backup);
-        if (need) {
-          await enqueueRegexUpdate(() => updateTavernRegexesWith(
-            (l) => l.map((r) => (r && patch[r.script_name] !== undefined ? Object.assign({}, r, { replace_string: patch[r.script_name] }) : r)),
-            { type: 'character', name: 'current' }
-          ));
+        } else {
+          // 关闭补丁：还原原始 findRegex / replaceString
+          const isPatched = isDlgPatchedText(curRep) || curFind !== entry.find || curRep !== entry.replace;
+          if (isPatched) {
+            patch[d.name] = { find_regex: entry.find || DLG_ORIG_FIND[d.p], replace_string: entry.replace };
+            need = true;
+          }
         }
-      } else if (backup) {
-        let need = false;
-        DLG_DEFS.forEach((d) => {
-          if (typeof backup[d.p] === 'string') need = true;
-        });
-        if (need) {
-          await enqueueRegexUpdate(() => updateTavernRegexesWith(
-            (l) => l.map((r) => {
-              if (!r) return r;
-              const d = DLG_DEFS.find((x) => x.name === r.script_name);
-              if (d && typeof backup[d.p] === 'string' && String(r.replace_string || '').indexOf(DLG_MARK) >= 0) {
-                return Object.assign({}, r, { replace_string: normalizeDlgOriginal(backup[d.p], d.p) });
-              }
-              return r;
-            }),
-            { type: 'character', name: 'current' }
-          ));
-        }
-        writeDlgBackup(null);
+      });
+      if (backupDirty) writeDlgBackup(backup);
+      if (need) {
+        await enqueueRegexUpdate(() => updateTavernRegexesWith(
+          (l) => l.map((r) => {
+            if (!r) return r;
+            const p = patch[r.script_name];
+            return p ? Object.assign({}, r, { find_regex: p.find_regex, replace_string: p.replace_string }) : r;
+          }),
+          { type: 'character', name: 'current' }
+        ));
       }
     } finally {
       dlgState.busy = false;
@@ -493,6 +592,63 @@ async function applyDialogue() {
   } catch (e) {
     console.warn('[ST-Eldran-Patch] 对话框正则更新失败', e);
     dlgState.busy = false;
+  }
+}
+
+/* ---- 内置振假名正则（汉字[かな] → <ruby>），不需要手动导入 ---- */
+const RUBY_REGEX_ID = 'st-eldran-patch-ruby';
+const RUBY_REGEX_NAME = '艾尔德兰补丁·振假名';
+
+function makeRubyRegex() {
+  return {
+    id: RUBY_REGEX_ID,
+    script_name: RUBY_REGEX_NAME,
+    enabled: true,
+    find_regex: RUBY_DEF.find,
+    replace_string: RUBY_DEF.replace,
+    trim_strings: [],
+    source: { user_input: true, ai_output: true, slash_command: false, world_info: false, reasoning: false },
+    destination: { display: true, prompt: false },
+    run_on_edit: true,
+    min_depth: null,
+    max_depth: null,
+  };
+}
+
+let rubyRetry = 0;
+async function applyRubyRegex() {
+  try {
+    if (typeof updateTavernRegexesWith !== 'function' || typeof getTavernRegexes !== 'function') {
+      if (rubyRetry < 12) {
+        rubyRetry += 1;
+        later(() => applyRubyRegex(), 700);
+      }
+      return;
+    }
+    rubyRetry = 0;
+    const on = !!(settings.ruby && settings.dialogue);
+    const list = getCharRegexes();
+    const cur = list.find((r) => r && (r.id === RUBY_REGEX_ID || r.script_name === RUBY_REGEX_NAME));
+    if (on) {
+      if (cur && cur.enabled && cur.find_regex === RUBY_DEF.find && cur.replace_string === RUBY_DEF.replace) return;
+      await enqueueRegexUpdate(() => updateTavernRegexesWith(
+        (l) => {
+          const next = l.slice();
+          const i = next.findIndex((r) => r && (r.id === RUBY_REGEX_ID || r.script_name === RUBY_REGEX_NAME));
+          if (i < 0) next.push(makeRubyRegex());
+          else next[i] = Object.assign({}, next[i], { enabled: true, find_regex: RUBY_DEF.find, replace_string: RUBY_DEF.replace });
+          return next;
+        },
+        { type: 'character', name: 'current' }
+      ));
+    } else if (cur) {
+      await enqueueRegexUpdate(() => updateTavernRegexesWith(
+        (l) => l.filter((r) => !(r && (r.id === RUBY_REGEX_ID || r.script_name === RUBY_REGEX_NAME))),
+        { type: 'character', name: 'current' }
+      ));
+    }
+  } catch (e) {
+    console.warn('[ST-Eldran-Patch] 振假名正则更新失败', e);
   }
 }
 
@@ -563,13 +719,27 @@ function ensurePanel() {
       '</div>' +
       '<div class="st-ep-body">' +
         '<div class="st-ep-row">' +
-          '<div class="st-ep-info"><div class="st-ep-name">对白·心理布局修正</div><div class="st-ep-desc">头像与名牌同一行、文本框通栏加宽。只接管显示样式，不改原正则与变量。</div></div>' +
-          '<button type="button" class="st-ep-sw" data-key="dialogue" role="switch" aria-label="对白·心理布局修正"></button>' +
+          '<div class="st-ep-info"><div class="st-ep-name">对话框样式（对白 / 心理）</div><div class="st-ep-desc">内置样式包，直接在下面切换，不需要手动导入正则；关闭后还原卡里原始正则。</div></div>' +
+          '<button type="button" class="st-ep-sw" data-key="dialogue" role="switch" aria-label="对话框样式"></button>' +
         '</div>' +
         '<div class="st-ep-block">' +
-          '<div class="st-ep-label">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
+          '<div class="st-ep-label">心理框样式</div>' +
+          '<div class="st-ep-seg">' +
+            '<button type="button" data-opt="psySkin" data-val="classic">原版·布局修正</button>' +
+            '<button type="button" data-opt="psySkin" data-val="pixel">像素暗黑（像薯）</button>' +
+          '</div>' +
+          '<div class="st-ep-label" style="margin-top:10px">对白框样式</div>' +
+          '<div class="st-ep-seg">' +
+            '<button type="button" data-opt="dlgSkin" data-val="classic">原版·布局修正</button>' +
+          '</div>' +
+          '<div class="st-ep-hint">心理框可切换为内置「像素暗黑（像薯）」样式（暗色像素风、支持 <b>$5</b> 附注行与振假名）；对白的像素模板待补充，目前只有原版布局修正。</div>' +
+          '<div class="st-ep-label" style="margin-top:10px">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
           '<input type="range" id="st-ep-dlg-fs" min="11" max="22" step="1" value="14" style="width:100%;accent-color:#3d5a48">' +
-          '<div class="st-ep-hint">对白与心理的文本字号（11–22px）；松手后应用，会更新一次正则并刷新聊天。</div>' +
+          '<div class="st-ep-hint">对白与心理的文本字号（11–22px），两套样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
+        '</div>' +
+        '<div class="st-ep-mini">' +
+          '<div class="st-ep-name">内置振假名（汉字[かな] → ruby，像素样式配套）</div>' +
+          '<button type="button" class="st-ep-sw" data-key="ruby" role="switch" aria-label="内置振假名"></button>' +
         '</div>' +
         '<div class="st-ep-row">' +
           '<div class="st-ep-info"><div class="st-ep-name">状态栏独立面板</div><div class="st-ep-desc">停用原「状态栏（MVU）」正则，改为独立面板显示最新一楼数据（功能不变）。关闭补丁会恢复原正则。</div></div>' +
@@ -650,6 +820,10 @@ function ensurePanel() {
       const val = seg.getAttribute('data-val');
       if (opt && val && settings[opt] !== val) {
         settings[opt] = val;
+        if (opt === 'psySkin' && val === 'pixel') {
+          settings.ruby = true;
+          if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
+        }
         saveSettings();
         applyAll();
       }
@@ -2587,6 +2761,7 @@ function ensureHostStyle() {
 
 function applyAll() {
   applyDialogue();
+  applyRubyRegex();
   applyStatusSetting();
   applyMapSetting();
   applyMvuSetting();

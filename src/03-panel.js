@@ -64,13 +64,27 @@ function ensurePanel() {
       '</div>' +
       '<div class="st-ep-body">' +
         '<div class="st-ep-row">' +
-          '<div class="st-ep-info"><div class="st-ep-name">对白·心理布局修正</div><div class="st-ep-desc">头像与名牌同一行、文本框通栏加宽。只接管显示样式，不改原正则与变量。</div></div>' +
-          '<button type="button" class="st-ep-sw" data-key="dialogue" role="switch" aria-label="对白·心理布局修正"></button>' +
+          '<div class="st-ep-info"><div class="st-ep-name">对话框样式（对白 / 心理）</div><div class="st-ep-desc">内置样式包，直接在下面切换，不需要手动导入正则；关闭后还原卡里原始正则。</div></div>' +
+          '<button type="button" class="st-ep-sw" data-key="dialogue" role="switch" aria-label="对话框样式"></button>' +
         '</div>' +
         '<div class="st-ep-block">' +
-          '<div class="st-ep-label">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
+          '<div class="st-ep-label">心理框样式</div>' +
+          '<div class="st-ep-seg">' +
+            '<button type="button" data-opt="psySkin" data-val="classic">原版·布局修正</button>' +
+            '<button type="button" data-opt="psySkin" data-val="pixel">像素暗黑（像薯）</button>' +
+          '</div>' +
+          '<div class="st-ep-label" style="margin-top:10px">对白框样式</div>' +
+          '<div class="st-ep-seg">' +
+            '<button type="button" data-opt="dlgSkin" data-val="classic">原版·布局修正</button>' +
+          '</div>' +
+          '<div class="st-ep-hint">心理框可切换为内置「像素暗黑（像薯）」样式（暗色像素风、支持 <b>$5</b> 附注行与振假名）；对白的像素模板待补充，目前只有原版布局修正。</div>' +
+          '<div class="st-ep-label" style="margin-top:10px">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
           '<input type="range" id="st-ep-dlg-fs" min="11" max="22" step="1" value="14" style="width:100%;accent-color:#3d5a48">' +
-          '<div class="st-ep-hint">对白与心理的文本字号（11–22px）；松手后应用，会更新一次正则并刷新聊天。</div>' +
+          '<div class="st-ep-hint">对白与心理的文本字号（11–22px），两套样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
+        '</div>' +
+        '<div class="st-ep-mini">' +
+          '<div class="st-ep-name">内置振假名（汉字[かな] → ruby，像素样式配套）</div>' +
+          '<button type="button" class="st-ep-sw" data-key="ruby" role="switch" aria-label="内置振假名"></button>' +
         '</div>' +
         '<div class="st-ep-row">' +
           '<div class="st-ep-info"><div class="st-ep-name">状态栏独立面板</div><div class="st-ep-desc">停用原「状态栏（MVU）」正则，改为独立面板显示最新一楼数据（功能不变）。关闭补丁会恢复原正则。</div></div>' +
@@ -151,6 +165,10 @@ function ensurePanel() {
       const val = seg.getAttribute('data-val');
       if (opt && val && settings[opt] !== val) {
         settings[opt] = val;
+        if (opt === 'psySkin' && val === 'pixel') {
+          settings.ruby = true;
+          if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
+        }
         saveSettings();
         applyAll();
       }

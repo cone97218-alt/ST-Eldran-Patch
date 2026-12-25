@@ -13,6 +13,7 @@ function ensureHostStyle() {
 
 function applyAll() {
   applyDialogue();
+  applyRubyRegex();
   applyStatusSetting();
   applyMapSetting();
   applyMvuSetting();
