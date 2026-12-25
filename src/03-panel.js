@@ -26,7 +26,11 @@ const PANEL_CSS = `
 #st-eldran-patch-panel .st-ep-label { display: block; font-size: 12.5px; font-weight: 700; color: #33463a; margin-bottom: 5px; }
 #st-eldran-patch-panel .st-ep-mini { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed #cfba8f; }
 #st-eldran-patch-panel .st-ep-mini .st-ep-name { flex: 1 1 auto; font-size: 12.5px; }
-#st-eldran-patch-panel select, #st-eldran-patch-panel textarea, #st-eldran-patch-panel input[type=text] { width: 100%; box-sizing: border-box; border: 1px solid #b39a6b; border-radius: 4px; background: #faf4e6; color: #3c3224; font: inherit; font-size: 12.5px; padding: 6px 8px; }
+#st-eldran-patch-panel select, #st-eldran-patch-panel textarea, #st-eldran-patch-panel input[type=text] { width: 100%; box-sizing: border-box; border: 1px solid #b39a6b; border-radius: 4px; background-color: #faf4e6; color: #3c3224; font: inherit; font-size: 12.5px; padding: 6px 8px; }
+#st-eldran-patch-panel select.st-ep-select { appearance: none; -webkit-appearance: none; -moz-appearance: none; height: 34px; padding: 0 32px 0 11px; border: 1px solid #b39a6b; border-radius: 5px; background-color: #faf4e6; background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%233d5a48' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 11px 8px; color: #33463a; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .3px; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 1px 2px rgba(80,60,30,.08); transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+#st-eldran-patch-panel select.st-ep-select:hover { border-color: #8a7040; background-color: #f6eedb; }
+#st-eldran-patch-panel select.st-ep-select:focus { outline: none; border-color: #3d5a48; box-shadow: 0 0 0 2px rgba(61,90,72,.22); }
+#st-eldran-patch-panel select.st-ep-select option { background: #faf4e6; color: #3c3224; font-weight: 600; }
 #st-eldran-patch-panel .st-ep-mvu { display: none; }
 #st-eldran-patch-panel .st-ep-mvu.show { display: block; }
 #st-eldran-patch-panel .st-ep-hint { font-size: 11px; line-height: 1.65; color: #746348; margin-top: 4px; }
@@ -68,16 +72,19 @@ function ensurePanel() {
           '<button type="button" class="st-ep-sw" data-key="dialogue" role="switch" aria-label="对话框样式"></button>' +
         '</div>' +
         '<div class="st-ep-block">' +
-          '<div class="st-ep-label">心理框样式</div>' +
-          '<div class="st-ep-seg">' +
-            '<button type="button" data-opt="psySkin" data-val="classic">原版·布局修正</button>' +
-            '<button type="button" data-opt="psySkin" data-val="pixel">像素暗黑（像薯）</button>' +
-          '</div>' +
-          '<div class="st-ep-label" style="margin-top:10px">对白框样式</div>' +
-          '<div class="st-ep-seg">' +
-            '<button type="button" data-opt="dlgSkin" data-val="classic">原版·布局修正</button>' +
-          '</div>' +
-          '<div class="st-ep-hint">心理框可切换为内置「像素暗黑（像薯）」样式（暗色像素风、支持 <b>$5</b> 附注行与振假名）；对白的像素模板待补充，目前只有原版布局修正。</div>' +
+          '<label class="st-ep-label" for="st-ep-psy-skin">心理框样式</label>' +
+          '<select id="st-ep-psy-skin" class="st-ep-select">' +
+            '<option value="original">原版</option>' +
+            '<option value="classic">原版 · 布局修正</option>' +
+            '<option value="pixel">像素暗黑</option>' +
+          '</select>' +
+          '<label class="st-ep-label" for="st-ep-dlg-skin" style="margin-top:10px">对白框样式</label>' +
+          '<select id="st-ep-dlg-skin" class="st-ep-select">' +
+            '<option value="original">原版</option>' +
+            '<option value="classic">原版 · 布局修正</option>' +
+            '<option value="pixel">像素暗黑</option>' +
+          '</select>' +
+          '<div class="st-ep-hint"><b>原版</b>：卡里原始样式，不做任何改动；<b>原版 · 布局修正</b>：原版外观 + 头像/名牌同行、文本框通栏；<b>像素暗黑</b>：像素风重制（心理框为暗黑像素、支持 $5 附注与振假名；对白框为原版浅色羊皮纸配色的像素风）。</div>' +
           '<div class="st-ep-label" style="margin-top:10px">对话框字号 <span id="st-ep-dlg-fs-val">14px</span></div>' +
           '<input type="range" id="st-ep-dlg-fs" min="11" max="22" step="1" value="14" style="width:100%;accent-color:#3d5a48">' +
           '<div class="st-ep-hint">对白与心理的文本字号（11–22px），两套样式都生效；松手后应用，会更新一次正则并刷新聊天。</div>' +
@@ -192,6 +199,28 @@ function ensurePanel() {
       applyAll();
     });
   }
+  const psySel = el.querySelector('#st-ep-psy-skin');
+  if (psySel) {
+    psySel.addEventListener('change', () => {
+      const v = psySel.value === 'pixel' ? 'pixel' : psySel.value === 'original' ? 'original' : 'classic';
+      settings.psySkin = v;
+      if (v === 'pixel') {
+        settings.ruby = true;
+        if (String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
+      }
+      saveSettings();
+      applyAll();
+    });
+  }
+  const dlgSel = el.querySelector('#st-ep-dlg-skin');
+  if (dlgSel) {
+    dlgSel.addEventListener('change', () => {
+      settings.dlgSkin = dlgSel.value === 'pixel' ? 'pixel' : dlgSel.value === 'original' ? 'original' : 'classic';
+      if (settings.dlgSkin === 'pixel' && String(settings.dialogueFont || '14') === '14') settings.dialogueFont = '16';
+      saveSettings();
+      applyAll();
+    });
+  }
   const channelSel = el.querySelector('#st-ep-mvu-channel');
   if (channelSel) {
     channelSel.addEventListener('change', () => {
@@ -274,6 +303,10 @@ function syncPanel() {
     const val = btn.getAttribute('data-val');
     btn.classList.toggle('on', settings[opt] === val);
   });
+  const psySel = panelEl.querySelector('#st-ep-psy-skin');
+  if (psySel) psySel.value = dlgSkinOf('psy') === 'original' ? 'original' : dlgSkinOf('psy');
+  const dlgSel = panelEl.querySelector('#st-ep-dlg-skin');
+  if (dlgSel) dlgSel.value = dlgSkinOf('dlg') === 'original' ? 'original' : dlgSkinOf('dlg');
   const fsInp = panelEl.querySelector('#st-ep-dlg-fs');
   const fsVal = panelEl.querySelector('#st-ep-dlg-fs-val');
   if (fsVal) fsVal.textContent = dlgFontSize() + 'px';

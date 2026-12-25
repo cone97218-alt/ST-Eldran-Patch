@@ -36,8 +36,9 @@ function loadSettings() {
   TEXT_KEYS.forEach((k) => {
     settings[k] = typeof settings[k] === 'string' ? settings[k] : String(DEFAULT_SETTINGS[k] || '');
   });
-  if (settings.psySkin !== 'pixel') settings.psySkin = 'classic';
-  if (settings.dlgSkin !== 'pixel') settings.dlgSkin = 'classic';
+  const validSkin = (v) => (v === 'original' || v === 'classic' || v === 'pixel' ? v : 'classic');
+  settings.psySkin = validSkin(settings.psySkin);
+  settings.dlgSkin = validSkin(settings.dlgSkin);
   if (settings.statusMode !== 'sidebar' && settings.statusMode !== 'command') settings.statusMode = 'sidebar';
   if (settings.statusSize !== 'window' && settings.statusSize !== 'fullscreen') settings.statusSize = 'window';
   return settings;

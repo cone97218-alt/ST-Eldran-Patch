@@ -18,6 +18,7 @@ function dlgFontSize() {
 
 function dlgSkinOf(p) {
   const v = p === 'psy' ? settings.psySkin : settings.dlgSkin;
+  if (v === 'original') return 'original';
   if (v === 'pixel' && DLG_PIXEL_SKIN[p]) return 'pixel';
   return 'classic';
 }
@@ -238,8 +239,18 @@ async function applyDialogue() {
         }
         if (settings.dialogue) {
           const skinId = dlgSkinOf(d.p);
-          const builtRep = skinId === 'pixel' ? buildPixelDlg(d.p) : buildPatchedDlg(entry.replace, d.p);
-          const builtFind = dlgSkinFind(d.p, skinId, entry.find);
+          let builtRep = '';
+          let builtFind = entry.find || DLG_ORIG_FIND[d.p];
+          if (skinId === 'original') {
+            builtRep = entry.replace;
+            builtFind = entry.find || DLG_ORIG_FIND[d.p];
+          } else if (skinId === 'pixel') {
+            builtRep = buildPixelDlg(d.p);
+            builtFind = dlgSkinFind(d.p, 'pixel', entry.find);
+          } else {
+            builtRep = buildPatchedDlg(entry.replace, d.p);
+            builtFind = dlgSkinFind(d.p, 'classic', entry.find);
+          }
           if (!builtRep) return;
           if (curRep !== builtRep || curFind !== builtFind) {
             patch[d.name] = { find_regex: builtFind, replace_string: builtRep };
