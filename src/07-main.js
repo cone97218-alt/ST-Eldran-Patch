@@ -8,15 +8,14 @@ function ensureHostStyle() {
     el.id = STYLE_ID;
     (hostDoc.head || hostDoc.documentElement).appendChild(el);
   }
-  el.textContent = DIALOGUE_CSS + OPENING_HOST_CSS + PANEL_CSS + STATUS_CSS + MAP_CSS;
+  el.textContent = DIALOGUE_CSS + PANEL_CSS + STATUS_CSS + MAP_CSS;
 }
 
 function applyAll() {
   applyDialogue();
-  applyOpeningSetting();
   applyStatusSetting();
   applyMapSetting();
-  syncMenu();
+  applyMvuSetting();
   syncPanel();
 }
 
@@ -28,13 +27,11 @@ function exposeApi() {
       return Object.assign({}, settings);
     },
     setSetting,
+    setSettingValue,
     openPanel,
     closePanel,
     toggleDialogue(v) {
       setSetting('dialogue', v === undefined ? !settings.dialogue : v);
-    },
-    toggleOpening(v) {
-      setSetting('opening', v === undefined ? !settings.opening : v);
     },
     toggleStatusPanel(v) {
       setSetting('statusPanel', v === undefined ? !settings.statusPanel : v);
@@ -42,12 +39,28 @@ function exposeApi() {
     toggleMapModal(v) {
       setSetting('mapModal', v === undefined ? !settings.mapModal : v);
     },
+    toggleMvuTakeover(v) {
+      setSetting('mvuTakeover', v === undefined ? !settings.mvuTakeover : v);
+    },
     openStatusPanel,
     closeStatusPanel,
     toggleStatusPanel,
     openMapModal,
     closeMapModal,
-    rescan: scanOpening,
+    listStApiProfiles,
+    parseMvuNow(messageId) {
+      const id = typeof messageId === 'number' ? messageId : lastAiMessageId();
+      const msgs = (() => {
+        try {
+          return getChatMessages(id) || [];
+        } catch (e) {
+          return [];
+        }
+      })();
+      const raw = String((msgs[0] && msgs[0].message) || '');
+      if (!raw) return;
+      enqueueMvuTask(id, stripMarkedBlocks(raw).text);
+    },
   };
   hostWin.__ST_ELDRAN_PATCH__ = api;
   return api;
@@ -69,9 +82,6 @@ function dispose() {
     menuRetry = 0;
   }
   try {
-    if (openingObserver) openingObserver.disconnect();
-  } catch (e) {}
-  try {
     if (menuObserver) menuObserver.disconnect();
   } catch (e) {}
   unhookTavernEvents();
@@ -84,6 +94,9 @@ function dispose() {
     if (statusState.keyHandler) hostDoc.removeEventListener('keydown', statusState.keyHandler, true);
   } catch (e) {}
   try {
+    if (statusState.resizeHandler) hostWin.removeEventListener('resize', statusState.resizeHandler);
+  } catch (e) {}
+  try {
     if (mapState.keyHandler) hostDoc.removeEventListener('keydown', mapState.keyHandler, true);
   } catch (e) {}
   try {
@@ -93,10 +106,8 @@ function dispose() {
     unregisterStatusCommand();
   } catch (e) {}
   try {
-    hostDoc.documentElement.classList.remove('eldran-patch-dialogue-on', 'eldran-patch-opening-on', 'eldran-patch-opening-expanded');
-    hostDoc.querySelectorAll('.eldran-patch-opening-fs').forEach((el) => el.classList.remove('eldran-patch-opening-fs'));
-    hostDoc.querySelectorAll('.eldran-patch-opening-doc').forEach((el) => el.classList.remove('eldran-patch-opening-doc'));
-    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-opening-exit', 'st-eldran-patch-status-panel', 'st-eldran-patch-status-scrim', 'st-eldran-patch-status-tab', 'st-eldran-patch-map-modal']
+    hostDoc.documentElement.classList.remove('eldran-patch-dialogue-on');
+    [STYLE_ID, 'st-eldran-patch-panel', 'st-eldran-patch-status-panel', 'st-eldran-patch-status-scrim', 'st-eldran-patch-status-tab', 'st-eldran-patch-map-modal']
       .concat(MENU_IDS)
       .forEach((id) => {
         const n = hostDoc.getElementById(id);
@@ -122,8 +133,8 @@ function dispose() {
   } catch (e) {}
   loadSettings();
   ensureHostStyle();
-  initOpening();
   initStatus();
+  initMvu();
   mountMenuEntry();
   ensurePanel();
   applyAll();
@@ -131,8 +142,6 @@ function dispose() {
   try {
     hostWin.__ST_ELDRAN_PATCH_DISPOSE__ = dispose;
   } catch (e) {}
-  later(() => scheduleOpeningScan(120), 260);
-  later(() => scanOpening(), 1200);
   later(() => {
     if (statusState.open) ensureStatusFrame(false);
   }, 900);

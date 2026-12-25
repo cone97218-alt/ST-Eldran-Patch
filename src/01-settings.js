@@ -1,12 +1,18 @@
 /* ================= 设置存取 ================= */
 const DEFAULT_SETTINGS = {
   dialogue: true,
-  opening: true,
   statusPanel: true,
   statusMode: 'sidebar',
   statusSize: 'window',
   mapModal: true,
+  mvuTakeover: false,
+  mvuChannel: '',
+  mvuModel: '',
+  mvuStripTags: 'UpdateVariable',
+  mvuExtraPrompt: '',
 };
+const BOOL_KEYS = ['dialogue', 'statusPanel', 'mapModal', 'mvuTakeover'];
+const TEXT_KEYS = ['mvuChannel', 'mvuModel', 'mvuStripTags', 'mvuExtraPrompt'];
 let settings = Object.assign({}, DEFAULT_SETTINGS);
 
 function loadSettings() {
@@ -18,8 +24,11 @@ function loadSettings() {
     obj = null;
   }
   settings = Object.assign({}, DEFAULT_SETTINGS, obj && typeof obj === 'object' ? obj : {});
-  ['dialogue', 'opening', 'statusPanel', 'mapModal'].forEach((k) => {
-    settings[k] = settings[k] !== false;
+  BOOL_KEYS.forEach((k) => {
+    settings[k] = k === 'mvuTakeover' ? settings[k] === true : settings[k] !== false;
+  });
+  TEXT_KEYS.forEach((k) => {
+    settings[k] = typeof settings[k] === 'string' ? settings[k] : String(DEFAULT_SETTINGS[k] || '');
   });
   if (settings.statusMode !== 'sidebar' && settings.statusMode !== 'command') settings.statusMode = 'sidebar';
   if (settings.statusSize !== 'window' && settings.statusSize !== 'fullscreen') settings.statusSize = 'window';
@@ -28,20 +37,26 @@ function loadSettings() {
 
 function saveSettings() {
   try {
-    hostWin.localStorage.setItem(LS_KEY, JSON.stringify({
-      dialogue: !!settings.dialogue,
-      opening: !!settings.opening,
-      statusPanel: !!settings.statusPanel,
-      statusMode: settings.statusMode,
-      statusSize: settings.statusSize,
-      mapModal: !!settings.mapModal,
-    }));
+    const out = {};
+    BOOL_KEYS.concat(TEXT_KEYS).forEach((k) => {
+      out[k] = settings[k];
+    });
+    out.statusMode = settings.statusMode;
+    out.statusSize = settings.statusSize;
+    hostWin.localStorage.setItem(LS_KEY, JSON.stringify(out));
   } catch (e) {}
 }
 
 function setSetting(key, value) {
   if (!(key in DEFAULT_SETTINGS)) return;
   settings[key] = !!value;
+  saveSettings();
+  applyAll();
+}
+
+function setSettingValue(key, value) {
+  if (!(key in DEFAULT_SETTINGS)) return;
+  settings[key] = String(value == null ? '' : value);
   saveSettings();
   applyAll();
 }

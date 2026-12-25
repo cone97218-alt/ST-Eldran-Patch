@@ -1,13 +1,15 @@
-/* ================= 补丁 3：状态栏独立面板 ================= */
+/* ================= 补丁 3：状态栏独立面板（侧边栏标签可拖拽 / 斜杠命令） ================= */
 const STATUS_REGEX_NAME = '状态栏（MVU）';
 const HIDE_REGEX_ID = 'st-eldran-patch-hide-placeholder';
 const HIDE_REGEX_NAME = '艾尔德兰补丁·隐藏状态栏占位符';
 const STATUS_SLASH = '成长日志';
+const LS_STATUS_TAB = 'st-eldran-patch:status-tab:v1';
 
 const STATUS_CSS = `
 /* ===== 补丁：状态栏独立面板 ===== */
-#st-eldran-patch-status-tab { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 2147483200; display: none; flex-direction: column; align-items: center; gap: 6px; width: 30px; padding: 10px 0 12px; border: 1px solid #9b8458; border-left: 0; border-radius: 0 10px 10px 0; background: linear-gradient(180deg,#3b5142,#2a3c31); color: #f2e6cb; font: 12px/1.1 "Noto Serif SC","Songti SC",serif; letter-spacing: 2px; writing-mode: vertical-rl; text-orientation: upright; cursor: pointer; box-shadow: 2px 4px 14px rgba(0,0,0,.45); user-select: none; }
+#st-eldran-patch-status-tab { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 2147483200; display: none; flex-direction: column; align-items: center; gap: 6px; width: 30px; padding: 10px 0 12px; border: 1px solid #9b8458; border-left: 0; border-radius: 0 10px 10px 0; background: linear-gradient(180deg,#3b5142,#2a3c31); color: #f2e6cb; font: 12px/1.1 "Noto Serif SC","Songti SC",serif; letter-spacing: 2px; writing-mode: vertical-rl; text-orientation: upright; cursor: grab; box-shadow: 2px 4px 14px rgba(0,0,0,.45); user-select: none; touch-action: none; }
 #st-eldran-patch-status-tab.show { display: flex; }
+#st-eldran-patch-status-tab.dragging { cursor: grabbing; opacity: .92; }
 #st-eldran-patch-status-tab .st-sp-tab-ico { writing-mode: horizontal-tb; color: #d8b56c; font-size: 13px; letter-spacing: 0; }
 #st-eldran-patch-status-scrim { position: fixed; inset: 0; z-index: 2147483250; background: rgba(8,6,4,.55); display: none; }
 #st-eldran-patch-status-scrim.show { display: block; }
@@ -15,6 +17,8 @@ const STATUS_CSS = `
 #st-eldran-patch-status-panel.st-sp-off { display: none !important; }
 #st-eldran-patch-status-panel.st-sp-dock { display: flex; left: 0; top: 0; bottom: 0; width: min(430px, 92vw); border-left: 0; border-top: 0; border-bottom: 0; border-radius: 0 12px 12px 0; transform: translateX(-104%); transition: transform .22s ease; }
 #st-eldran-patch-status-panel.st-sp-dock.show { transform: translateX(0); }
+#st-eldran-patch-status-panel.st-sp-dock.st-sp-right { left: auto; right: 0; border-left: 1px solid #9b8458; border-right: 0; border-radius: 12px 0 0 12px; transform: translateX(104%); }
+#st-eldran-patch-status-panel.st-sp-dock.st-sp-right.show { transform: translateX(0); }
 #st-eldran-patch-status-panel.st-sp-dock.st-sp-full { width: 100vw; max-width: none; border-radius: 0; border: 0; }
 #st-eldran-patch-status-panel.st-sp-float { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(780px, 95vw); height: min(90vh, 900px); border-radius: 10px; }
 #st-eldran-patch-status-panel.st-sp-float.show { display: flex; }
@@ -41,18 +45,159 @@ const statusState = {
   slashRegistered: false,
   slashParser: null,
   keyHandler: null,
+  resizeHandler: null,
+  tabPos: null,
+  dragMoved: false,
+  dragSuppressClick: false,
 };
+
+function loadTabPos() {
+  try {
+    const raw = hostWin.localStorage.getItem(LS_STATUS_TAB);
+    const o = raw ? JSON.parse(raw) : null;
+    if (o && typeof o.x === 'number' && typeof o.y === 'number' && isFinite(o.x) && isFinite(o.y)) return { x: o.x, y: o.y };
+  } catch (e) {}
+  return null;
+}
+
+function saveTabPos() {
+  try {
+    if (statusState.tabPos) hostWin.localStorage.setItem(LS_STATUS_TAB, JSON.stringify(statusState.tabPos));
+    else hostWin.localStorage.removeItem(LS_STATUS_TAB);
+  } catch (e) {}
+}
+
+function applyTabPosition() {
+  const tab = statusState.tab;
+  if (!tab) return;
+  const pos = statusState.tabPos;
+  if (!pos) {
+    tab.style.left = '0px';
+    tab.style.top = '50%';
+    tab.style.right = 'auto';
+    tab.style.transform = 'translateY(-50%)';
+    return;
+  }
+  const w = tab.offsetWidth || 30;
+  const h = tab.offsetHeight || 96;
+  const vw = hostWin.innerWidth || 375;
+  const vh = hostWin.innerHeight || 667;
+  const x = Math.max(0, Math.min(vw - w, pos.x));
+  const y = Math.max(4, Math.min(vh - h - 4, pos.y));
+  tab.style.left = x + 'px';
+  tab.style.top = y + 'px';
+  tab.style.right = 'auto';
+  tab.style.transform = 'none';
+}
+
+function tabDockSide() {
+  const pos = statusState.tabPos;
+  if (!pos) return 'left';
+  const tab = statusState.tab;
+  const w = tab ? (tab.offsetWidth || 30) : 30;
+  const vw = hostWin.innerWidth || 375;
+  return (pos.x + w / 2) >= vw / 2 ? 'right' : 'left';
+}
+
+function installTabDrag(tab) {
+  let dragging = false;
+  let startX = 0, startY = 0, origX = 0, origY = 0, moved = false;
+  const point = (e) => {
+    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  };
+  const down = (e) => {
+    if (e.button !== undefined && e.button !== 0 && !(e.touches)) return;
+    const p = point(e);
+    const r = tab.getBoundingClientRect();
+    dragging = true;
+    moved = false;
+    startX = p.x;
+    startY = p.y;
+    origX = r.left;
+    origY = r.top;
+    tab.classList.add('dragging');
+    try {
+      if (tab.setPointerCapture && e.pointerId !== undefined) tab.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    try {
+      e.preventDefault();
+    } catch (err) {}
+  };
+  const move = (e) => {
+    if (!dragging) return;
+    const p = point(e);
+    const dx = p.x - startX;
+    const dy = p.y - startY;
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+    moved = true;
+    const w = tab.offsetWidth || 30;
+    const h = tab.offsetHeight || 96;
+    const vw = hostWin.innerWidth || 375;
+    const vh = hostWin.innerHeight || 667;
+    const nx = Math.max(0, Math.min(vw - w, origX + dx));
+    const ny = Math.max(4, Math.min(vh - h - 4, origY + dy));
+    statusState.tabPos = { x: Math.round(nx), y: Math.round(ny) };
+    applyTabPosition();
+    try {
+      e.preventDefault();
+    } catch (err) {}
+  };
+  const up = () => {
+    if (!dragging) return;
+    dragging = false;
+    tab.classList.remove('dragging');
+    if (moved) {
+      statusState.dragSuppressClick = true;
+      later(() => {
+        statusState.dragSuppressClick = false;
+      }, 60);
+      const pos = statusState.tabPos;
+      if (pos) {
+        const w = tab.offsetWidth || 30;
+        const h = tab.offsetHeight || 96;
+        const vw = hostWin.innerWidth || 375;
+        const vh = hostWin.innerHeight || 667;
+        let x = pos.x;
+        if (x <= 28) x = 0;
+        else if (x + w >= vw - 28) x = vw - w;
+        let y = Math.max(4, Math.min(vh - h - 4, pos.y));
+        statusState.tabPos = { x: Math.round(x), y: Math.round(y) };
+        applyTabPosition();
+        saveTabPos();
+        syncStatusUi();
+      }
+    }
+  };
+  tab.addEventListener('pointerdown', down);
+  tab.addEventListener('pointermove', move);
+  tab.addEventListener('pointerup', up);
+  tab.addEventListener('pointercancel', up);
+  tab.addEventListener('pointerleave', (e) => {
+    if (dragging && e.buttons === 0) up();
+  });
+}
 
 function ensureStatusDom() {
   if (!statusState.tab) {
+    statusState.tabPos = loadTabPos();
     const tab = hostDoc.createElement('button');
     tab.id = 'st-eldran-patch-status-tab';
     tab.type = 'button';
-    tab.title = '展开成长日志';
+    tab.title = '展开成长日志（可拖动到其他位置）';
     tab.innerHTML = '<span class="st-sp-tab-ico">✦</span><span>成长日志</span>';
-    tab.addEventListener('click', () => openStatusPanel());
+    tab.addEventListener('click', (e) => {
+      if (statusState.dragSuppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      openStatusPanel();
+    });
     (hostDoc.body || hostDoc.documentElement).appendChild(tab);
     statusState.tab = tab;
+    installTabDrag(tab);
+    applyTabPosition();
   }
   if (!statusState.scrim) {
     const scrim = hostDoc.createElement('div');
@@ -81,6 +226,26 @@ function ensureStatusDom() {
       hostDoc.addEventListener('keydown', statusState.keyHandler, true);
     } catch (e) {}
   }
+  if (!statusState.resizeHandler) {
+    statusState.resizeHandler = () => {
+      if (statusState.tabPos) {
+        const w = statusState.tab ? (statusState.tab.offsetWidth || 30) : 30;
+        const h = statusState.tab ? (statusState.tab.offsetHeight || 96) : 96;
+        const vw = hostWin.innerWidth || 375;
+        const vh = hostWin.innerHeight || 667;
+        statusState.tabPos = {
+          x: Math.max(0, Math.min(vw - w, statusState.tabPos.x)),
+          y: Math.max(4, Math.min(vh - h - 4, statusState.tabPos.y)),
+        };
+        applyTabPosition();
+        saveTabPos();
+        syncStatusUi();
+      }
+    };
+    try {
+      hostWin.addEventListener('resize', statusState.resizeHandler);
+    } catch (e) {}
+  }
 }
 
 function syncStatusUi() {
@@ -90,11 +255,13 @@ function syncStatusUi() {
   const full = settings.statusSize === 'fullscreen';
   const open = enabled && statusState.open;
   const panel = statusState.panel;
+  const side = tabDockSide();
   if (panel) {
     panel.classList.toggle('st-sp-off', !enabled);
     panel.classList.toggle('st-sp-dock', dock);
     panel.classList.toggle('st-sp-float', !dock);
     panel.classList.toggle('st-sp-full', full);
+    panel.classList.toggle('st-sp-right', dock && side === 'right');
     panel.classList.toggle('show', open);
   }
   if (statusState.scrim) {

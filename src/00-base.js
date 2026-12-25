@@ -86,7 +86,7 @@ function hookTavernEvent(name, fn) {
     const wrapped = function () {
       if (disposed) return;
       try {
-        fn.apply(null, arguments);
+        return fn.apply(null, arguments);
       } catch (e) {}
     };
     eventOn(ev, wrapped);
